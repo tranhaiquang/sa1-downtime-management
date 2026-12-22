@@ -1,9 +1,16 @@
+/* Hallmark · check · 2026-12-22 · genre: modern-minimal · scope: app · redesign: polish */
+/* Hallmark · audit fixes: action bar contrast, control borders, tokens, sentence-case labels, no middle-dot meta, 32px controls */
 @import "tailwindcss";
 
 @theme {
   --color-brand: #0f766e;
   --color-brand-hover: #0d9488;
   --color-brand-soft: #ccfbf1;
+  --color-surface: #f8fafc;
+  --color-ink: #0f172a;
+  --color-border: #e2e8f0;
+  --color-control: #64748b;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 :root {
@@ -11,13 +18,18 @@
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Pretendard", "Noto Sans KR", "Helvetica Neue", Arial, sans-serif;
 }
 
+html,
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 2px solid #0f766e;
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 

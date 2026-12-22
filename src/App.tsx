@@ -147,8 +147,8 @@ export function App() {
               </div>
               <div>
                 <p className="text-sm font-bold leading-tight text-slate-900">{t.brand}</p>
-                <p className="text-[11px] font-medium text-teal-700 tracking-wide uppercase">
-                  {t.plantTag} · {mode === 'turso' ? t.tursoBadge : t.offlineBadge}
+                <p className="text-xs font-medium text-teal-700">
+                  {t.plantTag} / {mode === 'turso' ? t.tursoBadge : t.offlineBadge}
                 </p>
               </div>
             </div>
@@ -158,7 +158,7 @@ export function App() {
                   key={code}
                   type="button"
                   onClick={() => setLang(code)}
-                  className={`px-2 py-0.5 rounded text-xs font-semibold uppercase transition-colors ${
+                  className={`min-h-8 px-2.5 rounded text-xs font-semibold transition-colors ${
                     lang === code
                       ? 'bg-slate-900 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'

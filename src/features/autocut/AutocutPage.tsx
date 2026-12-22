@@ -43,7 +43,7 @@ export function AutocutPage({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
                   <th className="py-2 pr-3">{t.common.machine}</th>
                   <th className="py-2 pr-3 text-right">OEE</th>
                   <th className="py-2 pr-3">{t.common.status}</th>

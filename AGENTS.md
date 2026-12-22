@@ -55,9 +55,10 @@ npm run migrate:sheet  # Load v1 Apps Script JSON dump -> Turso (pass export.jso
 - **Security:** `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are **server-side only**. Never prefix them with `VITE_` or import `@libsql/client` inside `src/`. Auth is intentionally deferred (`requireWriteAccess()` currently returns `true`).
 
 ## UI/UX Standards
-- Light mode by default (`#f8fafc` background, `#ffffff` cards, `#0f766e` teal accent, `#0f172a` ink).
+- Light mode by default (`#f8fafc` background, `#ffffff` cards, `#0f766e` teal accent, `#0f172a` ink), defined via `@theme` tokens in `src/index.css` (`--color-surface`, `--color-ink`, `--color-border`, `--color-control`, `--shadow-card`).
 - Use `tabular-nums` on KPIs, times, percentages, and numeric table columns.
-- Maintain WCAG AA contrast, visible 2px focus rings, `aria-label` on icon-only buttons, `prefers-reduced-motion`, and pair semantic status colors with text labels/icons (never color alone).
+- Use sentence-case untracked labels (no uppercase micro-labels or eyebrows), spaced flex/columns instead of middle-dot meta strings, and `min-h-8` (32px+) interactive controls with `border-control` (`#64748b`) input borders.
+- Maintain WCAG AA contrast, visible 2px focus rings, `aria-label` on icon-only buttons, `prefers-reduced-motion`, `overflow-x: clip`, and pair semantic status colors with text labels/icons (never color alone).
 - Destructive single-row actions execute immediately with a 6-second Undo toast (`role="status"` / `aria-live="polite"`).
 - Keep components minimal and avoid extra abstractions (`ponytail` discipline).
 

@@ -284,7 +284,7 @@ export function RecordsPage({
           <div className="overflow-x-auto max-h-[580px]">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
-                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr className="text-left text-xs font-semibold text-slate-500">
                   <th className="py-2.5 px-3">{t.common.date}</th>
                   <th className="py-2.5 px-3">{t.quick.chooseDept}</th>
                   <th className="py-2.5 px-3">{t.common.line}</th>

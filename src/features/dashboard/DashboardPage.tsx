@@ -110,7 +110,7 @@ export function DashboardPage({
               aria-label={t.common.line}
               value={lineFilter}
               onChange={(e) => setLineFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700"
+              className="rounded-lg border border-control bg-white px-3 py-1.5 text-sm font-medium text-slate-700 min-h-8"
             >
               <option value="ALL">{t.common.allLines}</option>
               {availableLines.map((l) => (
@@ -151,9 +151,9 @@ export function DashboardPage({
       </div>
 
       {/* Action needed this week strip */}
-      <Card className="p-3.5 bg-slate-900 border-slate-800 text-white">
+      <div className="rounded-xl p-3.5 bg-ink border border-slate-800 text-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-300">
+          <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
             <AlertTriangle className="w-4 h-4" aria-hidden="true" />
             {t.dashboard.actionCardTitle}
           </div>
@@ -196,7 +196,7 @@ export function DashboardPage({
             </span>
           </div>
         </div>
-      </Card>
+      </div>
 
       {/* KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -238,7 +238,7 @@ export function DashboardPage({
       {/* C2B flow breakdown */}
       {viewDept === 'C2B' && (
         <Card className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
+          <p className="text-xs font-semibold text-slate-500 mb-3">
             {t.dashboard.c2bBreakdown}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -301,7 +301,7 @@ export function DashboardPage({
                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(v) => String(v).slice(5)} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748b' }} width={42} />
                 <Tooltip
-                  contentStyle={{ borderRadius: 8, borderColor: '#e2e8f0', fontSize: 12 }}
+                  contentStyle={{ borderRadius: 8, borderColor: 'var(--color-border)', fontSize: 12 }}
                 />
                 <Bar dataKey="unplannedMin" stackId="a" name={t.dashboard.unplannedTag} fill="#0f766e" radius={[0, 0, 0, 0]} />
                 <Bar dataKey="plannedMin" stackId="a" name={t.dashboard.plannedTag} fill="#fbbf24" radius={[3, 3, 0, 0]} />
@@ -332,7 +332,7 @@ export function DashboardPage({
                   <Tooltip
                     formatter={(val: number) => [`${val} ${t.common.minutes}`, t.common.duration]}
                     labelFormatter={(code) => modeLabel(String(code))}
-                    contentStyle={{ borderRadius: 8, borderColor: '#e2e8f0', fontSize: 12 }}
+                    contentStyle={{ borderRadius: 8, borderColor: 'var(--color-border)', fontSize: 12 }}
                   />
                   <Bar
                     dataKey="minutes"
@@ -356,14 +356,12 @@ export function DashboardPage({
         </Card>
 
         <Card className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t.dashboard.drillDownHint}
-          </p>
           {activePareto ? (
             <>
-              <h3 className="mt-1 text-base font-semibold text-slate-900">{modeLabel(activePareto.code)}</h3>
-              <p className="text-xs text-slate-500 tabular-nums mt-0.5">
-                {activePareto.minutes} {t.common.minutes} · {activePareto.events} {t.common.events} · {activePareto.sharePct}%
+              <h3 className="text-base font-semibold text-slate-900">{modeLabel(activePareto.code)}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">{t.dashboard.drillDownHint}</p>
+              <p className="text-xs text-slate-500 tabular-nums mt-1">
+                {activePareto.minutes} {t.common.minutes}, {activePareto.events} {t.common.events}, {activePareto.sharePct}%
               </p>
               <ul className="mt-4 space-y-2 max-h-56 overflow-y-auto">
                 {activePareto.topProcesses.map((proc) => (
@@ -396,7 +394,7 @@ export function DashboardPage({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
                   <th className="py-2 pr-3">#</th>
                   <th className="py-2 pr-3">{t.common.machine}</th>
                   <th className="py-2 pr-3 text-right">{t.common.duration}</th>

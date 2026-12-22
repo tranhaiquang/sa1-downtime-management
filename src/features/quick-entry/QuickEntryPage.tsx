@@ -155,7 +155,7 @@ export function QuickEntryPage({
           </button>
         ) : (
           <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-rose-700">
+            <p className="text-xs font-semibold text-rose-700">
               {t.quick.runningTimer}
             </p>
             <p className="text-4xl font-bold text-rose-600 tabular-nums">{fmtElapsed(elapsedSec)}</p>

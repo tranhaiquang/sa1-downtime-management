@@ -8,7 +8,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={`bg-white border border-slate-200 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>
+    <div className={`bg-white border border-slate-200 rounded-xl shadow-xs ${className}`}>
       {children}
     </div>
   );
@@ -38,7 +38,7 @@ export function KpiTile({
 
   return (
     <Card className={`p-4 border-l-4 ${accent}`}>
-      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{label}</p>
+      <p className="text-xs font-medium text-slate-500">{label}</p>
       <div className="mt-1.5 flex items-baseline gap-1.5">
         <span className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">{value}</span>
         {unit && <span className="text-xs font-medium text-slate-500">{unit}</span>}

@@ -127,9 +127,12 @@ export function ProjectsPage({
               <li key={p.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                   <p className="font-semibold text-slate-900">{p.title}</p>
-                  <p className="text-xs text-slate-500 tabular-nums">
-                    {t.depts[p.dept]} · {p.owner || 'Unassigned'} · {t.projects.dueDate}: {p.dueDate} · -{p.targetPct}%
-                  </p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 tabular-nums">
+                    <span>{t.depts[p.dept]}</span>
+                    <span>{p.owner || 'Unassigned'}</span>
+                    <span>{t.projects.dueDate}: {p.dueDate}</span>
+                    <span>-{p.targetPct}%</span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <select
