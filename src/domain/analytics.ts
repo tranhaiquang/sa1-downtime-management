@@ -1,0 +1,283 @@
+import { C2B_DEPTS, OEE_THRESHOLDS, isPlannedMode } from './constants';
+import { calcDurationMinutes } from './duration';
+import type { Dept, DowntimeRecord, ViewDept } from './types';
+
+export function filterByViewDept(records: DowntimeRecord[], viewDept: ViewDept): DowntimeRecord[] {
+  const active = records.filter((r) => !r.deletedAt);
+  if (viewDept === 'All') return active.filter((r) => r.dp !== 'Autocut');
+  if (viewDept === 'C2B') return active.filter((r) => C2B_DEPTS.includes(r.dp));
+  return active.filter((r) => r.dp === viewDept);
+}
+
+export interface KpiSummary {
+  totalMin: number;
+  plannedMin: number;
+  unplannedMin: number;
+  eventCount: number;
+  avgMin: number;
+  affectedLines: number;
+  plannedSharePct: number;
+}
+
+export function computeKpis(records: DowntimeRecord[]): KpiSummary {
+  let plannedMin = 0;
+  let unplannedMin = 0;
+  const lines = new Set<string>();
+  for (const r of records) {
+    const mins = calcDurationMinutes(r.s, r.e);
+    if (isPlannedMode(r.md)) plannedMin += mins;
+    else unplannedMin += mins;
+    if (r.l) lines.add(`${r.dp}:${r.l}`);
+  }
+  const totalMin = plannedMin + unplannedMin;
+  return {
+    totalMin,
+    plannedMin,
+    unplannedMin,
+    eventCount: records.length,
+    avgMin: records.length ? totalMin / records.length : 0,
+    affectedLines: lines.size,
+    plannedSharePct: totalMin ? (plannedMin / totalMin) * 100 : 0,
+  };
+}
+
+export interface TrendPoint {
+  date: string;
+  totalMin: number;
+  unplannedMin: number;
+  plannedMin: number;
+  events: number;
+  ucl: number;
+  target: number;
+}
+
+export function computeTrendWithUcl(records: DowntimeRecord[], target = 60, customUcl?: number): TrendPoint[] {
+  const byDate = new Map<string, { total: number; unplanned: number; planned: number; events: number }>();
+  for (const r of records) {
+    if (!r.d) continue;
+    const mins = calcDurationMinutes(r.s, r.e);
+    const cur = byDate.get(r.d) ?? { total: 0, unplanned: 0, planned: 0, events: 0 };
+    cur.total += mins;
+    cur.events += 1;
+    if (isPlannedMode(r.md)) cur.planned += mins;
+    else cur.unplanned += mins;
+    byDate.set(r.d, cur);
+  }
+  const sorted = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  const vals = sorted.map(([, v]) => v.unplanned);
+  const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  const variance = vals.length > 1 ? vals.reduce((a, v) => a + (v - mean) ** 2, 0) / vals.length : 0;
+  const suggestedUcl = Math.round((mean + 3 * Math.sqrt(variance)) * 10) / 10;
+  const ucl = customUcl && customUcl > 0 ? customUcl : suggestedUcl;
+
+  return sorted.map(([date, v]) => ({
+    date,
+    totalMin: v.total,
+    unplannedMin: v.unplanned,
+    plannedMin: v.planned,
+    events: v.events,
+    ucl,
+    target,
+  }));
+}
+
+export interface ParetoItem {
+  code: string;
+  minutes: number;
+  events: number;
+  sharePct: number;
+  cumPct: number;
+  topProcesses: Array<{ process: string; minutes: number; events: number }>;
+}
+
+export function computeModePareto(records: DowntimeRecord[]): ParetoItem[] {
+  const map = new Map<string, { minutes: number; events: number; procs: Map<string, { minutes: number; events: number }> }>();
+  let total = 0;
+  for (const r of records) {
+    const code = (r.md || 'O5').trim().toUpperCase();
+    const mins = calcDurationMinutes(r.s, r.e);
+    total += mins;
+    let bucket = map.get(code);
+    if (!bucket) {
+      bucket = { minutes: 0, events: 0, procs: new Map() };
+      map.set(code, bucket);
+    }
+    bucket.minutes += mins;
+    bucket.events += 1;
+    const pName = r.p?.trim() || 'Unspecified';
+    const pCur = bucket.procs.get(pName) ?? { minutes: 0, events: 0 };
+    pCur.minutes += mins;
+    pCur.events += 1;
+    bucket.procs.set(pName, pCur);
+  }
+
+  let running = 0;
+  return [...map.entries()]
+    .sort((a, b) => b[1].minutes - a[1].minutes)
+    .map(([code, v]) => {
+      const sharePct = total ? (v.minutes / total) * 100 : 0;
+      running += sharePct;
+      const topProcesses = [...v.procs.entries()]
+        .sort((a, b) => b[1].minutes - a[1].minutes)
+        .slice(0, 10)
+        .map(([process, pv]) => ({ process, minutes: pv.minutes, events: pv.events }));
+      return {
+        code,
+        minutes: v.minutes,
+        events: v.events,
+        sharePct: Math.round(sharePct * 10) / 10,
+        cumPct: Math.min(100, Math.round(running * 10) / 10),
+        topProcesses,
+      };
+    });
+}
+
+export interface TopMachineItem {
+  machine: string;
+  minutes: number;
+  events: number;
+  modes: Array<{ code: string; minutes: number }>;
+}
+
+export function computeTopMachines(records: DowntimeRecord[], limit = 10): TopMachineItem[] {
+  const map = new Map<string, { minutes: number; events: number; modes: Map<string, number> }>();
+  for (const r of records) {
+    const key = r.m?.trim() || r.l?.trim() || 'Unknown';
+    const mins = calcDurationMinutes(r.s, r.e);
+    let b = map.get(key);
+    if (!b) {
+      b = { minutes: 0, events: 0, modes: new Map() };
+      map.set(key, b);
+    }
+    b.minutes += mins;
+    b.events += 1;
+    const mc = (r.md || 'O5').trim().toUpperCase();
+    b.modes.set(mc, (b.modes.get(mc) ?? 0) + mins);
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[1].minutes - a[1].minutes)
+    .slice(0, limit)
+    .map(([machine, v]) => ({
+      machine,
+      minutes: v.minutes,
+      events: v.events,
+      modes: [...v.modes.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([code, minutes]) => ({ code, minutes })),
+    }));
+}
+
+export interface RegressionResult {
+  n: number;
+  slope: number;      // b
+  intercept: number;  // a
+  r: number;          // Pearson correlation
+  significant: boolean; // b < 0 && n >= 3
+  lostPairs: number;
+}
+
+/** Linear regression DT rate (x) vs % plan achievement (y); lostOf = -b * dtRate * adjDailyTarget when b < 0 and n >= 3. */
+export function computeCorrelation(
+  points: Array<{ x: number; y: number }>,
+  avgDtRate: number,
+  adjDailyTarget: number
+): RegressionResult {
+  const n = points.length;
+  if (n < 2) {
+    return { n, slope: 0, intercept: 0, r: 0, significant: false, lostPairs: 0 };
+  }
+  const meanX = points.reduce((a, p) => a + p.x, 0) / n;
+  const meanY = points.reduce((a, p) => a + p.y, 0) / n;
+  let num = 0;
+  let denX = 0;
+  let denY = 0;
+  for (const p of points) {
+    const dx = p.x - meanX;
+    const dy = p.y - meanY;
+    num += dx * dy;
+    denX += dx * dx;
+    denY += dy * dy;
+  }
+  const slope = denX > 0 ? num / denX : 0;
+  const intercept = meanY - slope * meanX;
+  const r = denX > 0 && denY > 0 ? num / Math.sqrt(denX * denY) : 0;
+  const significant = slope < 0 && n >= 3;
+  const lostPairs = significant ? Math.max(0, Math.round(-slope * avgDtRate * adjDailyTarget)) : 0;
+  return { n, slope, intercept, r, significant, lostPairs };
+}
+
+export interface AutocutMachineStat {
+  machine: string;
+  totalMin: number;
+  plannedMin: number;
+  unplannedMin: number;
+  availability: number;
+  performance: number;
+  quality: number;
+  oee: number;
+  status: 'good' | 'warn' | 'bad';
+  pairsLost: number;
+  events: number;
+}
+
+export function lostAcPairs(dtMinutes: number, cycleTimeSec: number): number {
+  if (cycleTimeSec <= 0 || dtMinutes <= 0) return 0;
+  return Math.round((dtMinutes * 60) / cycleTimeSec);
+}
+
+/** OEE = A * P * Q for Autocut machines (default 480 min planned shift time, 10s cycle fallback). */
+export function computeAutocutStats(
+  records: DowntimeRecord[],
+  plannedShiftMin = 480,
+  defaultCycleSec = 6.0
+): AutocutMachineStat[] {
+  const byMachine = new Map<string, { planned: number; unplanned: number; events: number; days: Set<string> }>();
+  for (const r of records) {
+    if (r.dp !== 'Autocut' || r.deletedAt) continue;
+    const key = r.l || r.m || 'UNKNOWN';
+    const mins = calcDurationMinutes(r.s, r.e);
+    const cur = byMachine.get(key) ?? { planned: 0, unplanned: 0, events: 0, days: new Set() };
+    if (isPlannedMode(r.md)) cur.planned += mins;
+    else cur.unplanned += mins;
+    cur.events += 1;
+    if (r.d) cur.days.add(r.d);
+    byMachine.set(key, cur);
+  }
+
+  return [...byMachine.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([machine, v]) => {
+      const totalPlannedTime = Math.max(1, v.days.size * plannedShiftMin - v.planned);
+      const runTime = Math.max(0, totalPlannedTime - v.unplanned);
+      const availability = Math.min(1, runTime / totalPlannedTime);
+      const performance = 0.92; // shortcut: no per-machine output feed yet; wire actual output when available
+      const quality = 0.985;    // shortcut: no scrap feed yet; wire QC defects when available
+      const oeePct = Math.round(availability * performance * quality * 1000) / 10;
+      const status: 'good' | 'warn' | 'bad' =
+        oeePct >= OEE_THRESHOLDS.good ? 'good' : oeePct >= OEE_THRESHOLDS.warn ? 'warn' : 'bad';
+      return {
+        machine,
+        totalMin: v.planned + v.unplanned,
+        plannedMin: v.planned,
+        unplannedMin: v.unplanned,
+        availability: Math.round(availability * 1000) / 10,
+        performance: Math.round(performance * 1000) / 10,
+        quality: Math.round(quality * 1000) / 10,
+        oee: oeePct,
+        status,
+        pairsLost: lostAcPairs(v.unplanned, defaultCycleSec),
+        events: v.events,
+      };
+    });
+}
+
+export function computeC2bDays(records: DowntimeRecord[]): Array<{ dept: Dept; minutes: number; events: number }> {
+  return C2B_DEPTS.map((dept) => {
+    const sub = records.filter((r) => r.dp === dept && !r.deletedAt);
+    return {
+      dept,
+      minutes: sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
+      events: sub.length,
+    };
+  });
+}
