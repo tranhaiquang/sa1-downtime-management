@@ -2,7 +2,7 @@ export const DEPARTMENTS = [
   { code: 'CS', name: 'CS', linePrefix: 'CS', isC2b: 0 },
   { code: 'Stitching', name: 'Stitching', linePrefix: 'STT', isC2b: 1 },
   { code: 'Assembly', name: 'Assembly', linePrefix: 'ASY', isC2b: 1 },
-  { code: 'Stockfitting', name: 'Stockfitting', linePrefix: 'STF', isC2b: 1 },
+  { code: 'Stockfitting', name: 'Stockfitting', linePrefix: 'STF', isC2b: 0 },
   { code: 'Autocut', name: 'Autocut', linePrefix: '', isC2b: 0 },
 ] as const;
 

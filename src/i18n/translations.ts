@@ -82,6 +82,9 @@ export interface Translations {
     plannedTag: string;
     unplannedTag: string;
     c2bBreakdown: string;
+    sfBreakdown: string;
+    sfDan: string;
+    sfSon: string;
     workshop: string;
     pairsLostLabel: string;
     noOverdue: string;
@@ -315,7 +318,10 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       uclLabel: 'UCL (3σ)',
       plannedTag: 'Có kế hoạch',
       unplannedTag: 'Ngoài kế hoạch',
-      c2bBreakdown: 'Phân rã luồng C2B (STT · ASS · STF)',
+      c2bBreakdown: 'Phân rã luồng C2B (STT · ASS)',
+      sfBreakdown: 'Phân rã SF (Dán · Sơn)',
+      sfDan: 'Dán',
+      sfSon: 'Sơn',
       workshop: 'Xưởng',
       pairsLostLabel: 'Sản lượng mất ước tính',
       noOverdue: 'Không có hành động trễ hạn',
@@ -601,7 +607,10 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       uclLabel: 'UCL (3σ)',
       plannedTag: 'Planned',
       unplannedTag: 'Unplanned',
-      c2bBreakdown: 'C2B Flow Breakdown (STT · ASS · STF)',
+      c2bBreakdown: 'C2B Flow Breakdown (STT · ASS)',
+      sfBreakdown: 'SF Breakdown (Cementing · Painting)',
+      sfDan: 'Cementing',
+      sfSon: 'Painting',
       workshop: 'Workshop',
       pairsLostLabel: 'Est. pairs lost',
       noOverdue: 'No overdue actions',
@@ -887,7 +896,10 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       uclLabel: 'UCL (3σ)',
       plannedTag: '계획 정지',
       unplannedTag: '비계획 정지',
-      c2bBreakdown: 'C2B 흐름별 현황 (STT · ASS · STF)',
+      c2bBreakdown: 'C2B 흐름별 현황 (STT · ASS)',
+      sfBreakdown: 'SF 현황 (접착 · 도장)',
+      sfDan: '접착',
+      sfSon: '도장',
       workshop: '공장',
       pairsLostLabel: '예상 생산 손실',
       noOverdue: '지연된 개선 과제 없음',

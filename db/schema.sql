@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS departments (
   code        TEXT PRIMARY KEY,          -- CS | Stitching | Assembly | Stockfitting | Autocut
   name        TEXT NOT NULL,
   line_prefix TEXT NOT NULL DEFAULT '',
-  is_c2b      INTEGER NOT NULL DEFAULT 0 -- 1 for Stitching, Stockfitting, Assembly
+  is_c2b      INTEGER NOT NULL DEFAULT 0 -- 1 for Stitching, Assembly
 );
 
 CREATE TABLE IF NOT EXISTS lines (

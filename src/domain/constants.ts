@@ -1,7 +1,14 @@
 import type { Dept, ModeCategory, ModeDef } from './types';
 
 export const DEPTS: Dept[] = ['CS', 'Stitching', 'Assembly', 'Stockfitting', 'Autocut'];
-export const C2B_DEPTS: Dept[] = ['Stitching', 'Stockfitting', 'Assembly'];
+export const C2B_DEPTS: Dept[] = ['Stitching', 'Assembly'];
+
+export const SF_GROUPS: Record<'dan' | 'son', string[]> = {
+  dan: Array.from({ length: 22 }, (_, i) => `E${i + 1}`),
+  son: Array.from({ length: 6 }, (_, i) => `Paint${i + 1}`),
+};
+
+export const SF_LINES: string[] = [...SF_GROUPS.dan, ...SF_GROUPS.son];
 
 export const C2B_WORKSHOPS: Record<'A' | 'B', string[]> = {
   A: Array.from({ length: 14 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`),
@@ -111,7 +118,7 @@ export const DEFAULT_CONFIG = {
   lines: {
     CS: CS_LINES,
     Stitching: C2B_LINES,
-    Stockfitting: C2B_LINES,
+    Stockfitting: SF_LINES,
     Assembly: C2B_LINES,
     Autocut: AC_MACHINES,
   },

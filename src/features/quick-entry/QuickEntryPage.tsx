@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Play, RotateCcw, Square } from 'lucide-react';
-import { C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEPTS, FIXED_MODES, MODE_CATEGORIES, MODE_MAP, qLineKey } from '../../domain/constants';
+import { C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEPTS, FIXED_MODES, MODE_CATEGORIES, MODE_MAP, qLineKey, SF_GROUPS, SF_LINES } from '../../domain/constants';
 import { suggestMode } from '../../domain/balancing';
 import { calcDurationMinutes, nowHHMM, todayISO } from '../../domain/duration';
 import type { AppConfig, Dept, DowntimeRecord, Lang, ModeCategory } from '../../domain/types';
@@ -39,14 +39,17 @@ export function QuickEntryPage({
   const qrLine = params.get('l');
 
   const initialDp: Dept = qrDp && DEPTS.includes(qrDp) ? qrDp : savedLast.dp ?? 'CS';
-  const defaultLineFor = (d: Dept) => (d === 'CS' ? 'F01' : C2B_DEPTS.includes(d) ? 'A01' : '16');
+  const defaultLineFor = (d: Dept) =>
+    d === 'CS' ? 'F01' : d === 'Stockfitting' ? 'E1' : C2B_DEPTS.includes(d) ? 'A01' : '16';
   const initialLineRaw = qrLine ? qLineKey(qrLine) : savedLast.l ?? defaultLineFor(initialDp);
   const normalizeLineFor = (d: Dept, l: string) =>
     d === 'CS' && !CS_LINES.includes(l)
       ? 'F01'
-      : C2B_DEPTS.includes(d) && !C2B_LINES.includes(l)
-        ? 'A01'
-        : l;
+      : d === 'Stockfitting' && !SF_LINES.includes(l)
+        ? 'E1'
+        : C2B_DEPTS.includes(d) && !C2B_LINES.includes(l)
+          ? 'A01'
+          : l;
   const [dp, setDp] = useState<Dept>(initialDp);
   const [line, setLine] = useState<string>(normalizeLineFor(initialDp, initialLineRaw));
   const [machine, setMachine] = useState<string>(params.get('m') ?? '');
@@ -260,6 +263,28 @@ export function QuickEntryPage({
                 </optgroup>
                 <optgroup label={`${t.dashboard.workshop} B (${C2B_WORKSHOPS.B.length})`}>
                   {C2B_WORKSHOPS.B.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            ) : dp === 'Stockfitting' ? (
+              <select
+                value={line}
+                onChange={(e) => setLine(e.target.value)}
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b] tabular-nums"
+                required
+              >
+                <optgroup label={`${t.dashboard.sfDan} (${SF_GROUPS.dan.length})`}>
+                  {SF_GROUPS.dan.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={`${t.dashboard.sfSon} (${SF_GROUPS.son.length})`}>
+                  {SF_GROUPS.son.map((l) => (
                     <option key={l} value={l}>
                       {l}
                     </option>

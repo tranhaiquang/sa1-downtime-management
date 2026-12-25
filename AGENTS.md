@@ -8,7 +8,7 @@ Modular rebuild of the SA2 Downtime Management web app for **SA1** (AG Samho), l
 - **API:** Vercel Serverless Functions (`api/`) with Zod validation
 - **Database:** Turso (libSQL / SQLite) via `@libsql/client`
 - **Live / Offline fallback:** `src/services/api.ts` probes `/api/health` (Turso), falls back to the SA2 Google Apps Script Sheet endpoint (`SHEET_URL`), then `public/seed-normalized.json` + `localStorage` (`public/seed.json` kept intact)
-- **Tests:** Vitest (`src/domain/domain.test.ts` — 22 unit tests)
+- **Tests:** Vitest (`src/domain/domain.test.ts` — 23 unit tests)
 
 ## Key Commands
 Run from `sa1-downtime-management/`:
@@ -29,7 +29,7 @@ npm run migrate:sheet  # Load v1 Apps Script JSON dump -> Turso (pass export.jso
 - `api/health.ts`, `api/records.ts`, `api/records-replace-dept.ts`, `api/config.ts` — Vercel serverless endpoints (`records` reads from `records_v` and writes normalized rows).
 - `scripts/migrate-seed.ts`, `scripts/migrate-sheet.ts` — Turso migration scripts (use `db.executeMultiple`, seed dimension tables, then upsert normalized records; `migrate-seed.ts` prefers `public/seed-normalized.json`).
 - `src/domain/` — Pure TypeScript business logic (zero React imports):
-  - `types.ts`, `constants.ts` (SA1 `CS_LINES`, `C2B_WORKSHOPS`, `C2B_LINES`, `AC_TYPES`, `AC_MACHINES`, `DEFAULT_CONFIG.models`), `acCtSeed.json` (317 rows)
+  - `types.ts`, `constants.ts` (SA1 `CS_LINES`, `C2B_DEPTS`, `C2B_WORKSHOPS`, `C2B_LINES`, `SF_GROUPS`, `SF_LINES`, `AC_TYPES`, `AC_MACHINES`, `DEFAULT_CONFIG.models`), `acCtSeed.json` (317 rows)
   - `duration.ts` (HH:mm parsing, overnight wrap, legacy `[Andon ...]` tag parsing)
   - `analytics.ts` (C2B rollup, KPIs, Target DT / UCL `mean + 3σ`, Mode Pareto + top-10 process drill-down, Top 10 machines, regression `lostOf`, Autocut OEE `A × P × Q` + `lostAcPairs`, output correlation, DT heatmap)
   - `balancing.ts` (Yamazumi / takt / line balancing + keyword mode suggestion)
@@ -40,11 +40,11 @@ npm run migrate:sheet  # Load v1 Apps Script JSON dump -> Turso (pass export.jso
 - `src/services/api.ts` — Frontend API client (`turso` → `sheet` → `offline` fallback with `localStorage` queue/cache).
 - `src/components/` — Shared UI primitives (`Card`, `KpiTile`, `PageHeader`, `SkeletonBlock`, `ToastBanner`).
 - `src/features/` — Route modules:
-  - `dashboard/` (`/`) — Opens on **C2B** by default; 3-row stacked header (`Dashboard · <dept>`, `Chuyền sản xuất` without `All (excl. AC)` pill, `Khu cắt tự động` with clickable `ATOM`/`EMMA`/`EM` images + counts); dark filter bar with workshop/machine-type pills (no `Tất cả` pill on any tab; C2B defaults to `A`, Autocut defaults to `ATOM`, CS shows `F`), `All` default on Model dropdown (9 SA1 models, excluding legacy `530`/`740`), C2B breakdown ordered `STT · ASS · STF`, Target DT / UCL trend, Mode Pareto drill-down, Top 10 machines (`table-fixed`).
+  - `dashboard/` (`/`) — Opens on **C2B** by default; 3-row stacked header (`Dashboard · <dept>`, `Chuyền sản xuất` with `CS` active-border pill, `C2B` 2-branch tree `ST · AS`, standalone `SF` 2-branch tree `Dán` `DN` / `Sơn` `SN` without counts, `Khu cắt tự động` with clickable `ATOM`/`EMMA`/`EM` images + counts); dark filter bar with workshop/group/machine-type pills (no `Tất cả` pill on any tab; C2B defaults to `A`, SF defaults to `Dán (22)` / `Sơn (6)`, Autocut defaults to `ATOM`, CS shows `F`), `All` default on Model dropdown (9 SA1 models, excluding legacy `530`/`740`), C2B breakdown (`STT · ASS`), SF breakdown (`Dán · Sơn`), Target DT / UCL trend, Mode Pareto drill-down, Top 10 machines (`table-fixed`).
   - `analytics/` (`/analytics`) — Output Excel import, DT-vs-output regression scatter, per-dept table, line × date heatmap.
   - `balancing/` (`/lb`) — Line Balancing / Yamazumi station editor and process match table.
   - `layout/` (`/layout`) — 3D factory layout view (Three.js).
-  - `quick-entry/` (`/input`) — Tablet-first 2-tap Stop/Start timer, QR query params (`?dp=&l=&m=`), grouped `<select>` for C2B (`A01–A14`, `B01–B11`) and CS (`F01–F30`), big T/Q/M/C/O/P buttons, PWA install prompt, 6s Undo toast.
+  - `quick-entry/` (`/input`) — Tablet-first 2-tap Stop/Start timer, QR query params (`?dp=&l=&m=`), grouped `<select>` for C2B (`A01–A14`, `B01–B11`), `Stockfitting` (`Dán` `E1–E22`, `Sơn` `Paint1–Paint6`), and CS (`F01–F30`), big T/Q/M/C/O/P buttons, PWA install prompt, 6s Undo toast.
   - `records/` (`/records`) — Records table (`table-fixed`), add/delete with 6s Undo, CSV export, Data Audit tab.
   - `andon/` (`/andon`) — Call → Arrive → Repair response metrics (`table-fixed`).
   - `autocut/` (`/autocut`) — OEE machine table (`table-fixed`, ≥78% good, 70–78% watch, <70% critical), pairs lost, cycle time count (`ATOM · EMMA · EM`).
@@ -55,7 +55,8 @@ npm run migrate:sheet  # Load v1 Apps Script JSON dump -> Turso (pass export.jso
 ## Domain Rules & Guardrails
 - **Departments & SA1 line structure:**
   - `CS`: 30 lines (`F01`–`F30`).
-  - `C2B` (`Stitching` / `STT`, `Assembly` / `ASS`, `Stockfitting` / `STF`): 2 workshops — **A** (`A01`–`A14`, 14 lines) and **B** (`B01`–`B11`, 11 lines), 25 lines total; every line covers `STT`, `ASS`, `STF`.
+  - `C2B` (`Stitching` / `STT`, `Assembly` / `ASS`; `is_c2b = 1`): 2 workshops — **A** (`A01`–`A14`, 14 lines) and **B** (`B01`–`B11`, 11 lines), 25 lines total; every line covers `STT`, `ASS`.
+  - `Stockfitting` (`SF` / `STF`; standalone parent, `is_c2b = 0`): 2 groups — **Dán** (`E1`–`E22`, 22 lines) and **Sơn** (`Paint1`–`Paint6`, 6 lines), 28 lines total. Re-run `npm run migrate:seed` on already-seeded Turso DBs so `is_c2b` updates to `0`.
   - `Autocut`: 24 machines — `ATOM` (`ATOM-01`–`ATOM-13`, 13), `EMMA` (`EMMA-01`, 1), `EM` (`EM-01`–`EM-10`, 10). Always match type prefixes with trailing dash (`${type}-`) so `EMMA-*` never collides with `EM-*`.
   - `All` (used in Analytics) excludes `Autocut`.
 - **SA1 default models (`DEFAULT_CONFIG.models`):** `GR740`, `IZ740`, `MW860 V15`, `MW880 V15`, `MW880 V16`, `MW880G V14 GTX`, `MW880G V15 GTX`, `PZ740`, `U740 V2`. Legacy `530` and `740` are excluded from the Dashboard Model dropdown.

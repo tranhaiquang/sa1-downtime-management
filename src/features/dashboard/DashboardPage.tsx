@@ -24,7 +24,7 @@ import {
   filterByViewDept,
   plannedMinutesPerDay,
 } from '../../domain/analytics';
-import { AC_MACHINES, AC_TYPES, C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getModeCategory, isPlannedMode, MODE_MAP } from '../../domain/constants';
+import { AC_MACHINES, AC_TYPES, C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getModeCategory, isPlannedMode, MODE_MAP, SF_GROUPS, SF_LINES } from '../../domain/constants';
 import { calcDurationMinutes, todayISO } from '../../domain/duration';
 import { auditRecords } from '../../domain/validation';
 import type { AppConfig, Dept, DowntimeRecord, Lang, ViewDept } from '../../domain/types';
@@ -100,6 +100,7 @@ export function DashboardPage({
 }) {
   const [selectedMode, setSelectedMode] = useState<string | null>(null);
   const [selectedWorkshop, setSelectedWorkshop] = useState<'A' | 'B' | null>('A');
+  const [selectedSfGroup, setSelectedSfGroup] = useState<'dan' | 'son' | null>('dan');
   const [selectedAcType, setSelectedAcType] = useState<(typeof AC_TYPES)[number] | null>('ATOM');
   const [selectedAllZone, setSelectedAllZone] = useState<'CS' | 'C2B' | null>(null);
   const [csExpanded, setCsExpanded] = useState<boolean>(true);
@@ -132,16 +133,35 @@ export function DashboardPage({
   }, [config.models, deptRecords]);
 
   const isC2bGroup =
-    viewDept === 'C2B' || viewDept === 'Stitching' || viewDept === 'Assembly' || viewDept === 'Stockfitting';
+    viewDept === 'C2B' || viewDept === 'Stitching' || viewDept === 'Assembly';
 
   const availableLines = useMemo(() => {
     if (viewDept === 'Autocut') return [...AC_MACHINES].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     if (viewDept === 'CS') return CS_LINES;
+    if (viewDept === 'Stockfitting') return SF_LINES;
     if (isC2bGroup) return C2B_LINES;
     return [...new Set(deptRecords.map((r) => r.l).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b, undefined, { numeric: true })
     );
   }, [deptRecords, isC2bGroup, viewDept]);
+
+  const sfGroupStats = useMemo(() => {
+    if (viewDept !== 'Stockfitting') return [];
+    const base = modelFilter ? deptRecords.filter((r) => (r.model || '') === modelFilter) : deptRecords;
+    return ([
+      { key: 'dan' as const, label: t.dashboard.sfDan, lines: SF_GROUPS.dan },
+      { key: 'son' as const, label: t.dashboard.sfSon, lines: SF_GROUPS.son },
+    ]).map((g) => {
+      const set = new Set(g.lines);
+      const sub = base.filter((r) => set.has(r.l));
+      return {
+        ...g,
+        events: sub.length,
+        minutes: sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
+        active: selectedSfGroup === g.key,
+      };
+    });
+  }, [deptRecords, modelFilter, selectedSfGroup, t.dashboard.sfDan, t.dashboard.sfSon, viewDept]);
 
   const c2bWorkshopStats = useMemo(() => {
     if (viewDept !== 'C2B') return [];
@@ -173,6 +193,7 @@ export function DashboardPage({
 
   const filtered = useMemo(() => {
     const wsSet = isC2bGroup && selectedWorkshop ? new Set(C2B_WORKSHOPS[selectedWorkshop]) : null;
+    const sfSet = viewDept === 'Stockfitting' && selectedSfGroup ? new Set(SF_GROUPS[selectedSfGroup]) : null;
     const allC2bWsSet =
       viewDept === 'All' && selectedAllZone === 'C2B' && selectedWorkshop
         ? new Set(C2B_WORKSHOPS[selectedWorkshop])
@@ -188,10 +209,11 @@ export function DashboardPage({
       }
       if (selectedLines.length) return selectedLines.includes(r.l);
       if (wsSet && !wsSet.has(r.l)) return false;
+      if (sfSet && !sfSet.has(r.l)) return false;
       if (allC2bWsSet && !allC2bWsSet.has(r.l)) return false;
       return true;
     });
-  }, [deptRecords, isC2bGroup, modelFilter, selectedAcType, selectedAllZone, selectedLines, selectedWorkshop, viewDept]);
+  }, [deptRecords, isC2bGroup, modelFilter, selectedAcType, selectedAllZone, selectedLines, selectedSfGroup, selectedWorkshop, viewDept]);
 
   const allZoneStats = useMemo(() => {
     if (viewDept !== 'All') return [];
@@ -210,7 +232,7 @@ export function DashboardPage({
       {
         key: 'C2B' as const,
         label: 'C2B',
-        sub: `STT · ASS · STF`,
+        sub: `STT · ASS`,
         events: c2bRecs.length,
         minutes: c2bRecs.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
         dept: 'C2B' as ViewDept,
@@ -224,7 +246,7 @@ export function DashboardPage({
   const pareto = useMemo(() => computeModePareto(filtered), [filtered]);
   const topMachines = useMemo(() => computeTopMachines(filtered, 10), [filtered]);
   const c2bParts = useMemo(() => {
-    const order: Dept[] = ['Stitching', 'Assembly', 'Stockfitting'];
+    const order: Dept[] = ['Stitching', 'Assembly'];
     const raw = computeC2bDays(filtered);
     return order.map((d) => raw.find((x) => x.dept === d) ?? { dept: d, minutes: 0, events: 0 });
   }, [filtered]);
@@ -339,8 +361,14 @@ export function DashboardPage({
     setSelectedLines([]);
   };
 
+  const toggleSfGroup = (g: 'dan' | 'son') => {
+    setSelectedSfGroup((prev) => (prev === g ? null : g));
+    setSelectedLines([]);
+  };
+
   const resetLineFilters = () => {
     setSelectedWorkshop('A');
+    setSelectedSfGroup('dan');
     setSelectedAcType('ATOM');
     setSelectedAllZone(null);
     setCsExpanded(true);
@@ -357,6 +385,7 @@ export function DashboardPage({
     datePreset !== 'all' ||
     !!modelFilter ||
     (isC2bGroup && selectedWorkshop !== 'A') ||
+    (viewDept === 'Stockfitting' && selectedSfGroup !== 'dan') ||
     (viewDept === 'Autocut' && selectedAcType !== 'ATOM') ||
     (viewDept === 'All' && selectedAllZone !== null) ||
     selectedLines.length > 0;
@@ -424,21 +453,26 @@ export function DashboardPage({
               </span>
               <div className="flex gap-2 flex-wrap items-center">
                 {(['CS'] as ViewDept[]).map((d) => (
-                  <button
+                  <div
                     key={d}
-                    type="button"
-                    onClick={() => selectDept(d)}
-                    style={deptBtnStyle(d)}
-                    className="h-10 pl-1.5 pr-3.5 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
+                    className="flex items-center p-1 rounded-2xl border-2 bg-[#f0fdfa]/90"
+                    style={{ borderColor: viewDept === d ? DEPT_COLOR[d] : 'transparent' }}
                   >
-                    <span
-                      className="min-w-[30px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
-                      style={{ backgroundColor: DEPT_COLOR[d] }}
+                    <button
+                      type="button"
+                      onClick={() => selectDept(d)}
+                      style={deptBtnStyle(d)}
+                      className="h-10 pl-1.5 pr-3.5 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
                     >
-                      {DEPT_INI[d]}
-                    </span>
-                    {t.depts[d]}
-                  </button>
+                      <span
+                        className="min-w-[30px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
+                        style={{ backgroundColor: DEPT_COLOR[d] }}
+                      >
+                        {DEPT_INI[d]}
+                      </span>
+                      {t.depts[d]}
+                    </button>
+                  </div>
                 ))}
 
                 {/* C2B tree container */}
@@ -462,8 +496,8 @@ export function DashboardPage({
                   </button>
                   <svg
                     width="24"
-                    height="36"
-                    viewBox="0 0 34 42"
+                    height="32"
+                    viewBox="0 0 34 36"
                     fill="none"
                     stroke="#334155"
                     strokeWidth="2"
@@ -472,14 +506,13 @@ export function DashboardPage({
                     className="shrink-0 hidden sm:block"
                     aria-hidden="true"
                   >
-                    <path d="M2 21h14" />
-                    <path d="M16 8v26" />
+                    <path d="M2 18h14" />
+                    <path d="M16 8v20" />
                     <path d="M16 8h12" />
-                    <path d="M16 21h12" />
-                    <path d="M16 34h12" />
+                    <path d="M16 28h12" />
                   </svg>
                   <div className="flex gap-1.5 flex-wrap items-center">
-                    {(['Stitching', 'Assembly', 'Stockfitting'] as ViewDept[]).map((d) => (
+                    {(['Stitching', 'Assembly'] as ViewDept[]).map((d) => (
                       <button
                         key={d}
                         type="button"
@@ -496,6 +529,78 @@ export function DashboardPage({
                         {t.depts[d]}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* SF (Stockfitting) standalone parent tree: Dán (E1-E22) & Sơn (Paint1-Paint6) */}
+                <div
+                  className="flex items-center flex-wrap p-1 rounded-2xl border-2 bg-[#fdf2f4]/90"
+                  style={{ borderColor: viewDept === 'Stockfitting' ? DEPT_COLOR.Stockfitting : 'transparent' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectDept('Stockfitting')}
+                    style={deptBtnStyle('Stockfitting')}
+                    className="h-10 pl-1.5 pr-3.5 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <span
+                      className="min-w-[28px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
+                      style={{ backgroundColor: DEPT_COLOR.Stockfitting }}
+                    >
+                      {DEPT_INI.Stockfitting}
+                    </span>
+                    {t.depts.Stockfitting}
+                  </button>
+                  <svg
+                    width="24"
+                    height="32"
+                    viewBox="0 0 34 36"
+                    fill="none"
+                    stroke={DEPT_COLOR.Stockfitting}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="shrink-0 hidden sm:block"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 18h14" />
+                    <path d="M16 8v20" />
+                    <path d="M16 8h12" />
+                    <path d="M16 28h12" />
+                  </svg>
+                  <div className="flex gap-1.5 flex-wrap items-center">
+                    {([
+                      { key: 'dan' as const, label: t.dashboard.sfDan, ini: 'DN', color: '#7c3aed' },
+                      { key: 'son' as const, label: t.dashboard.sfSon, ini: 'SN', color: '#ea580c' },
+                    ]).map((g) => {
+                      const active = viewDept === 'Stockfitting' && selectedSfGroup === g.key;
+                      return (
+                        <button
+                          key={g.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            onChangeDept('Stockfitting');
+                            resetLineFilters();
+                            setSelectedSfGroup(g.key);
+                            setSelectedMode(null);
+                          }}
+                          className={`h-10 pl-1.5 pr-3 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                            active
+                              ? 'border-[#ec6f8e] bg-[#fde7ed] text-[#18181b] shadow-[0_4px_14px_-4px_#ec6f8e55]'
+                              : 'border-[#e4e4e7] bg-white text-[#3f3f46] hover:border-[#ec6f8e]/60'
+                          }`}
+                        >
+                          <span
+                            className="min-w-[30px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
+                            style={{ backgroundColor: g.color }}
+                          >
+                            {g.ini}
+                          </span>
+                          {g.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -640,6 +745,32 @@ export function DashboardPage({
               </div>
             )}
 
+            {viewDept === 'Stockfitting' && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {([
+                  { key: 'dan' as const, label: t.dashboard.sfDan, count: SF_GROUPS.dan.length },
+                  { key: 'son' as const, label: t.dashboard.sfSon, count: SF_GROUPS.son.length },
+                ]).map((g) => {
+                  const active = selectedSfGroup === g.key;
+                  return (
+                    <button
+                      key={g.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleSfGroup(g.key)}
+                      className={`h-8 px-3.5 rounded-[10px] border text-xs font-semibold cursor-pointer tabular-nums ${
+                        active
+                          ? 'border-[#f9a8d4] bg-[#be185d] text-white'
+                          : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
+                      }`}
+                    >
+                      {g.label} ({g.count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {viewDept === 'CS' && (
               <button
                 type="button"
@@ -729,10 +860,33 @@ export function DashboardPage({
             )}
 
             {((isC2bGroup && selectedWorkshop) ||
+              (viewDept === 'Stockfitting' && selectedSfGroup) ||
               (viewDept === 'CS' && csExpanded) ||
               (viewDept === 'Autocut' && selectedAcType) ||
               (viewDept === 'All' && (selectedAllZone === 'CS' || (selectedAllZone === 'C2B' && selectedWorkshop)))) && (
               <span className="w-px h-5 bg-white/20" aria-hidden="true" />
+            )}
+
+            {viewDept === 'Stockfitting' && selectedSfGroup && (
+              <div className="flex gap-1.5 flex-wrap flex-1 min-w-0">
+                {SF_GROUPS[selectedSfGroup].map((line) => {
+                  const active = selectedLines.includes(line);
+                  return (
+                    <button
+                      key={line}
+                      type="button"
+                      onClick={() => toggleLine(line)}
+                      className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
+                        active
+                          ? 'border-[#f9a8d4] bg-[#be185d] text-white'
+                          : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
+                      }`}
+                    >
+                      {line}
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
             {/* Right expanded line / machine pills */}
@@ -898,7 +1052,7 @@ export function DashboardPage({
                   ? ` — ${t.dashboard.workshop} ${selectedWorkshop}`
                   : ''}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {c2bParts.map((part) => (
                 <button
                   key={part.dept}
@@ -912,7 +1066,7 @@ export function DashboardPage({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-[#18181b] truncate">
                       <span className="inline-flex items-center h-5 px-1.5 mr-1.5 rounded bg-black/[0.06] text-[10px] font-bold text-[#3f3f46]">
-                        {part.dept === 'Stitching' ? 'STT' : part.dept === 'Assembly' ? 'ASS' : 'STF'}
+                        {part.dept === 'Stitching' ? 'STT' : 'ASS'}
                       </span>
                       {t.depts[part.dept]}
                     </p>
@@ -949,6 +1103,42 @@ export function DashboardPage({
                   </div>
                   <div className="text-right shrink-0 min-w-[60px]">
                     <p className="text-base font-bold text-[#18181b] tabular-nums">{ws.minutes.toLocaleString()}</p>
+                    <p className="text-xs text-[#71717a]">{t.common.minutes}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* SF (Stockfitting) Breakdown: Dán (E1-E22) & Sơn (Paint1-Paint6) */}
+        {viewDept === 'Stockfitting' && (
+          <Card className="p-5">
+            <p className="text-xs font-semibold text-[#52525b] mb-3 truncate whitespace-nowrap">
+              {t.dashboard.sfBreakdown}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {sfGroupStats.map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => toggleSfGroup(g.key)}
+                  className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border text-left cursor-pointer ${
+                    g.active
+                      ? 'border-[#ec6f8e] bg-[#fde7ed]'
+                      : 'border-black/[0.06] bg-white/70 hover:bg-white hover:border-[#ec6f8e]'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[#18181b] truncate">
+                      {g.label} ({g.lines.length})
+                    </p>
+                    <p className="text-xs text-[#71717a] tabular-nums truncate">
+                      {g.lines[0]}–{g.lines[g.lines.length - 1]} · {g.events} {t.common.events}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0 min-w-[60px]">
+                    <p className="text-base font-bold text-[#18181b] tabular-nums">{g.minutes.toLocaleString()}</p>
                     <p className="text-xs text-[#71717a]">{t.common.minutes}</p>
                   </div>
                 </button>

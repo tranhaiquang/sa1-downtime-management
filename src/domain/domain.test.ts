@@ -13,7 +13,7 @@ import {
 } from './analytics';
 import { parseOutputRows, parseRecordRows } from './output';
 import { computeBalancing, suggestMode } from './balancing';
-import { AC_MACHINES, AC_TYPES, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getC2bWorkshop } from './constants';
+import { AC_MACHINES, AC_TYPES, C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getC2bWorkshop, SF_GROUPS, SF_LINES } from './constants';
 import { calcDurationMinutes, parseAndonTag, parseTimeToMinutes } from './duration';
 import { auditRecords } from './validation';
 import { normalizeLineCode, normalizeRecord } from '../../api/_lib/normalize';
@@ -39,9 +39,20 @@ describe('C2B workshops', () => {
     expect(getC2bWorkshop('A07')).toBe('A');
     expect(getC2bWorkshop('B11')).toBe('B');
     expect(getC2bWorkshop('16')).toBeNull();
+    expect(C2B_DEPTS).toEqual(['Stitching', 'Assembly']);
     expect(DEFAULT_CONFIG.lines.Stitching).toEqual(C2B_LINES);
     expect(DEFAULT_CONFIG.lines.Assembly).toEqual(C2B_LINES);
-    expect(DEFAULT_CONFIG.lines.Stockfitting).toEqual(C2B_LINES);
+    expect(DEFAULT_CONFIG.lines.Stockfitting).toEqual(SF_LINES);
+  });
+
+  it('defines SF groups Dán (E1-E22) and Sơn (Paint1-Paint6)', () => {
+    expect(SF_GROUPS.dan).toHaveLength(22);
+    expect(SF_GROUPS.dan[0]).toBe('E1');
+    expect(SF_GROUPS.dan[21]).toBe('E22');
+    expect(SF_GROUPS.son).toHaveLength(6);
+    expect(SF_GROUPS.son[0]).toBe('Paint1');
+    expect(SF_GROUPS.son[5]).toBe('Paint6');
+    expect(new Set(SF_LINES).size).toBe(28);
   });
 });
 
@@ -98,7 +109,7 @@ describe('duration', () => {
 });
 
 describe('analytics', () => {
-  it('excludes Autocut from All and keeps only STT/STF/ASS in C2B', () => {
+  it('excludes Autocut from All and keeps only STT/ASS in C2B', () => {
     expect(filterByViewDept(sample, 'All').map((r) => r.id)).toEqual(['1', '2', '3']);
     expect(filterByViewDept(sample, 'C2B').map((r) => r.id)).toEqual(['1', '2']);
   });
