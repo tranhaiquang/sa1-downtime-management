@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildDailyPoints,
   computeAutocutStats,
   computeCorrelation,
+  computeDtHeatmap,
   computeKpis,
   computeModePareto,
   computeTrendWithUcl,
   filterByViewDept,
   lostAcPairs,
+  plannedMinutesPerDay,
 } from './analytics';
+import { parseOutputRows, parseRecordRows } from './output';
+import { computeBalancing, suggestMode } from './balancing';
+import { AC_MACHINES, AC_TYPES, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getC2bWorkshop } from './constants';
 import { calcDurationMinutes, parseAndonTag, parseTimeToMinutes } from './duration';
 import { auditRecords } from './validation';
 import { normalizeLineCode, normalizeRecord } from '../../api/_lib/normalize';
@@ -20,6 +26,56 @@ const sample: DowntimeRecord[] = [
   { id: '4', dp: 'Autocut', d: '2026-12-02', l: 'ATOM-01', m: 'ATOM-01', p: '', o: 'oee|1', s: '08:00', e: '08:40', md: 'T1', n: '', g: 'T1' },
   { id: '5', dp: 'Autocut', d: '2026-12-02', l: 'ATOM-01', m: 'ATOM-01', p: '', o: 'oee|1', s: '10:00', e: '10:15', md: 'P1', n: '', g: 'T1' },
 ];
+
+describe('C2B workshops', () => {
+  it('defines workshop A (14 lines) and workshop B (11 lines) across C2B depts', () => {
+    expect(C2B_WORKSHOPS.A).toHaveLength(14);
+    expect(C2B_WORKSHOPS.A[0]).toBe('A01');
+    expect(C2B_WORKSHOPS.A[13]).toBe('A14');
+    expect(C2B_WORKSHOPS.B).toHaveLength(11);
+    expect(C2B_WORKSHOPS.B[0]).toBe('B01');
+    expect(C2B_WORKSHOPS.B[10]).toBe('B11');
+    expect(new Set(C2B_LINES).size).toBe(25);
+    expect(getC2bWorkshop('A07')).toBe('A');
+    expect(getC2bWorkshop('B11')).toBe('B');
+    expect(getC2bWorkshop('16')).toBeNull();
+    expect(DEFAULT_CONFIG.lines.Stitching).toEqual(C2B_LINES);
+    expect(DEFAULT_CONFIG.lines.Assembly).toEqual(C2B_LINES);
+    expect(DEFAULT_CONFIG.lines.Stockfitting).toEqual(C2B_LINES);
+  });
+});
+
+describe('Autocut machine types', () => {
+  it('defines ATOM (13), EMMA (1), EM (10) without EM/EMMA prefix overlap', () => {
+    expect(AC_TYPES).toEqual(['ATOM', 'EMMA', 'EM']);
+    expect(AC_MACHINES.filter((m) => m.startsWith('ATOM-'))).toHaveLength(13);
+    expect(AC_MACHINES.filter((m) => m.startsWith('EMMA-'))).toHaveLength(1);
+    expect(AC_MACHINES.filter((m) => m.startsWith('EM-'))).toHaveLength(10);
+  });
+});
+
+describe('CS lines', () => {
+  it('defines 30 lines F01-F30 for CS', () => {
+    expect(CS_LINES).toHaveLength(30);
+    expect(CS_LINES[0]).toBe('F01');
+    expect(CS_LINES[29]).toBe('F30');
+    expect(DEFAULT_CONFIG.lines.CS).toEqual(CS_LINES);
+  });
+
+  it('defines SA1 default model list', () => {
+    expect(DEFAULT_CONFIG.models).toEqual([
+      'GR740',
+      'IZ740',
+      'MW860 V15',
+      'MW880 V15',
+      'MW880 V16',
+      'MW880G V14 GTX',
+      'MW880G V15 GTX',
+      'PZ740',
+      'U740 V2',
+    ]);
+  });
+});
 
 describe('duration', () => {
   it('parses valid and invalid times', () => {
@@ -102,6 +158,87 @@ describe('analytics', () => {
     expect(ac[0].unplannedMin).toBe(40);
     expect(ac[0].pairsLost).toBe(lostAcPairs(40, 6));
     expect(ac[0].oee).toBeGreaterThan(78);
+  });
+});
+
+describe('output import + analytics wiring', () => {
+  const recs: DowntimeRecord[] = [
+    { id: 'a', dp: 'Assembly', d: '2026-12-01', l: '16', m: 'M1', p: '', o: '', s: '08:00', e: '08:30', md: 'T1', n: '', g: '' },
+    { id: 'b', dp: 'Assembly', d: '2026-12-02', l: '16', m: 'M1', p: '', o: '', s: '08:00', e: '08:10', md: 'T1', n: '', g: '' },
+    { id: 'c', dp: 'Assembly', d: '2026-12-03', l: '16', m: 'M1', p: '', o: '', s: '08:00', e: '08:05', md: 'T1', n: '', g: '' },
+  ];
+  const out = [
+    { date: '2026-12-01', line: '16', dp: 'Assembly' as const, actual: 800, target: 1000, downtimeMin: 0, planPct: 80 },
+    { date: '2026-12-02', line: '16', dp: 'Assembly' as const, actual: 920, target: 1000, downtimeMin: 0, planPct: 92 },
+    { date: '2026-12-03', line: '16', dp: 'Assembly' as const, actual: 980, target: 1000, downtimeMin: 0, planPct: 98 },
+  ];
+
+  it('computes net planned minutes per day', () => {
+    expect(plannedMinutesPerDay([{ start: '07:30', end: '16:30', breakMin: 60 }])).toBe(480);
+    expect(plannedMinutesPerDay(undefined)).toBe(480);
+  });
+
+  it('joins output with DT and flags significant lost pairs', () => {
+    const { points, regression } = buildDailyPoints(recs, out, 'Assembly', 480);
+    expect(points).toHaveLength(3);
+    expect(points[0].dtRatePct).toBeCloseTo(6.3, 1);
+    expect(regression.significant).toBe(true);
+    expect(regression.lostPairs).toBeGreaterThan(0);
+    expect(points[0].fitPct).toBeGreaterThan(0);
+  });
+
+  it('builds heatmap with pct and blank (null) cells', () => {
+    const hm = computeDtHeatmap(recs, 480);
+    expect(hm.dates).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    expect(hm.cells.get('16|2026-12-01')).toBeCloseTo(6.3, 1);
+    expect(hm.lineTotals[0].minutes).toBe(45);
+  });
+
+  it('parses sheet rows: header detection, DD/MM/YYYY, invalid and dedupe', () => {
+    const { points: pts, invalid } = parseOutputRows([
+      ['junk'],
+      ['date', 'dp', 'line', 'actual', 'target'],
+      ['01/12/2026', 'Assembly', 'A16', '950', '1050'],
+      ['01/12/2026', 'Assembly', '16', '960', '1050'],
+      ['bad', 'Assembly', '16', 'x', '1050'],
+      ['', '', '', '', ''],
+    ]);
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ date: '2026-12-01', dp: 'Assembly', line: '16', actual: 960 });
+    expect(invalid).toBe(1);
+  });
+});
+
+describe('balancing + record import', () => {
+  it('computes takt, theoretical labor and loss', () => {
+    const r = computeBalancing({
+      id: 'm1', name: 'X', demand: 1000, availMin: 480,
+      stations: [
+        { id: '1', name: 'A', ct: 20, workers: 2, kind: 'VA' },
+        { id: '2', name: 'B', ct: 8.8, workers: 1, kind: 'NVA' },
+      ],
+    });
+    expect(r.taktSec).toBe(28.8);
+    expect(r.totalCT).toBe(28.8);
+    expect(r.theoretical).toBe(1);
+    expect(r.actualWorkers).toBe(3);
+    expect(r.vaCT).toBe(20);
+  });
+
+  it('suggests mode by keyword', () => {
+    expect(suggestMode('may hu dong co', [{ keyword: 'may hu', mode: 'T1' }])).toBe('T1');
+    expect(suggestMode('ok', [{ keyword: 'may hu', mode: 'T1' }])).toBeNull();
+  });
+
+  it('parses record rows with time fractions', () => {
+    const { records: recs, invalid } = parseRecordRows([
+      ['date', 'dp', 'line', 'machine', 'process', 'start', 'end', 'mode', 'note'],
+      ['2026-12-01', 'Assembly', 'A16', 'M1', 'Lasting', 8 / 24, 8.5 / 24, 't1', 'x'],
+      ['bad', 'Assembly', '16', 'M1', 'Lasting', '08:00', '08:30', 'T1', ''],
+    ]);
+    expect(recs).toHaveLength(1);
+    expect(recs[0]).toMatchObject({ d: '2026-12-01', dp: 'Assembly', l: '16', s: '08:00', e: '08:30', md: 'T1' });
+    expect(invalid).toBe(1);
   });
 });
 

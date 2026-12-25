@@ -1,6 +1,6 @@
 import { C2B_DEPTS, OEE_THRESHOLDS, isPlannedMode } from './constants';
 import { calcDurationMinutes } from './duration';
-import type { Dept, DowntimeRecord, ViewDept } from './types';
+import type { DailyOutputPoint, Dept, DowntimeRecord, ViewDept } from './types';
 
 export function filterByViewDept(records: DowntimeRecord[], viewDept: ViewDept): DowntimeRecord[] {
   const active = records.filter((r) => !r.deletedAt);
@@ -269,6 +269,101 @@ export function computeAutocutStats(
         events: v.events,
       };
     });
+}
+
+export interface ShiftLike { start: string; end: string; breakMin: number }
+
+/** Net working minutes per day from shift definitions (duration minus breaks); fallback 480. */
+export function plannedMinutesPerDay(shifts: ShiftLike[] | undefined): number {
+  if (!shifts?.length) return 480;
+  const total = shifts.reduce((a, s) => a + Math.max(0, calcDurationMinutes(s.start, s.end) - (s.breakMin || 0)), 0);
+  return total > 0 ? total : 480;
+}
+
+export interface DailyCorrPoint {
+  date: string;
+  dtRate: number;     // unplanned DT / planned minutes (fraction)
+  dtRatePct: number;
+  planPct: number;    // actual / target * 100
+  actual: number;
+  target: number;
+  downtimeMin: number;
+  fitPct: number;     // regression fit (percent), filled by buildDailyPoints
+}
+
+/** One point per date: output (actual/target) joined with unplanned DT from records for the view scope. */
+export function buildDailyPoints(
+  records: DowntimeRecord[],
+  output: DailyOutputPoint[],
+  viewDept: ViewDept,
+  plannedMinPerDay: number
+): { points: DailyCorrPoint[]; regression: RegressionResult } {
+  const scoped = (dp: Dept) =>
+    viewDept === 'All' ? dp !== 'Autocut' : viewDept === 'C2B' ? C2B_DEPTS.includes(dp) : dp === viewDept;
+  const byDate = new Map<string, { actual: number; target: number }>();
+  for (const o of output) {
+    if (!scoped(o.dp)) continue;
+    const cur = byDate.get(o.date) ?? { actual: 0, target: 0 };
+    cur.actual += o.actual; cur.target += o.target;
+    byDate.set(o.date, cur);
+  }
+  const dtByDate = new Map<string, number>();
+  for (const r of filterByViewDept(records, viewDept)) {
+    if (isPlannedMode(r.md)) continue;
+    dtByDate.set(r.d, (dtByDate.get(r.d) ?? 0) + calcDurationMinutes(r.s, r.e));
+  }
+  const denom = Math.max(1, plannedMinPerDay);
+  const raw: DailyCorrPoint[] = [...byDate.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([date, o]) => {
+      const downtimeMin = dtByDate.get(date) ?? 0;
+      const dtRate = downtimeMin / denom;
+      return {
+        date, dtRate, dtRatePct: Math.round(dtRate * 1000) / 10,
+        planPct: o.target > 0 ? Math.round((o.actual / o.target) * 1000) / 10 : 0,
+        actual: o.actual, target: o.target, downtimeMin, fitPct: 0,
+      };
+    });
+  const avgDtRate = raw.length ? raw.reduce((a, p) => a + p.dtRate, 0) / raw.length : 0;
+  const avgTarget = raw.length ? raw.reduce((a, p) => a + p.target, 0) / raw.length : 0;
+  const regression = computeCorrelation(raw.map((p) => ({ x: p.dtRate, y: p.planPct / 100 })), avgDtRate, avgTarget);
+  for (const p of raw) p.fitPct = Math.round((regression.intercept + regression.slope * p.dtRate) * 1000) / 10;
+  return { points: raw, regression };
+}
+
+export interface DtHeatmap {
+  dates: string[];
+  lines: string[];
+  /** pct by `line|date`; null = line did not work that day */
+  cells: Map<string, number | null>;
+  minutes: Map<string, number>;
+  lineTotals: Array<{ line: string; pct: number; minutes: number }>;
+}
+
+/** Unplanned DT% by line × date (records already filtered to the view scope). */
+export function computeDtHeatmap(records: DowntimeRecord[], plannedMinPerDay: number, maxDates = 14): DtHeatmap {
+  const denom = Math.max(1, plannedMinPerDay);
+  const dates = [...new Set(records.map((r) => r.d).filter(Boolean))].sort().slice(-maxDates);
+  const inRange = new Set(dates);
+  const lines = [...new Set(records.filter((r) => r.l && inRange.has(r.d)).map((r) => r.l))].sort();
+  const minutes = new Map<string, number>();
+  const worked = new Set<string>();
+  for (const r of records) {
+    if (!r.l || !inRange.has(r.d)) continue;
+    worked.add(`${r.l}|${r.d}`);
+    if (!isPlannedMode(r.md)) minutes.set(`${r.l}|${r.d}`, (minutes.get(`${r.l}|${r.d}`) ?? 0) + calcDurationMinutes(r.s, r.e));
+  }
+  const cells = new Map<string, number | null>();
+  for (const line of lines) for (const d of dates) {
+    const k = `${line}|${d}`;
+    cells.set(k, worked.has(k) ? Math.round(((minutes.get(k) ?? 0) / denom) * 1000) / 10 : null);
+  }
+  const lineTotals = lines.map((line) => {
+    const mins = dates.reduce((a, d) => a + (minutes.get(`${line}|${d}`) ?? 0), 0);
+    const days = dates.filter((d) => worked.has(`${line}|${d}`)).length;
+    return { line, minutes: mins, pct: days ? Math.round(((mins / (denom * days)) * 1000)) / 10 : 0 };
+  }).sort((a, b) => b.pct - a.pct);
+  return { dates, lines, cells, minutes, lineTotals };
 }
 
 export function computeC2bDays(records: DowntimeRecord[]): Array<{ dept: Dept; minutes: number; events: number }> {

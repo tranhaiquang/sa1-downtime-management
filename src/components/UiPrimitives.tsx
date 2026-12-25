@@ -3,16 +3,29 @@ import type { ReactNode } from 'react';
 export function Card({
   children,
   className = '',
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
-    <div className={`bg-white border border-slate-200 rounded-xl shadow-xs ${className}`}>
+    <section
+      id={id}
+      data-glass-card="1"
+      className={`scroll-mt-32 ${className}`}
+    >
       {children}
-    </div>
+    </section>
   );
 }
+
+const TONE_VALUE: Record<string, string> = {
+  rose: 'text-[#b42318]',
+  amber: 'text-[#b45309]',
+  blue: 'text-[#0f766e]',
+  neutral: 'text-[#18181b]',
+};
 
 export function KpiTile({
   label,
@@ -25,26 +38,20 @@ export function KpiTile({
   value: string | number;
   unit?: string;
   sub?: string;
-  tone?: 'neutral' | 'teal' | 'amber' | 'rose';
+  tone?: 'neutral' | 'blue' | 'amber' | 'rose';
 }) {
-  const accent =
-    tone === 'rose'
-      ? 'border-l-rose-500'
-      : tone === 'amber'
-        ? 'border-l-amber-500'
-        : tone === 'teal'
-          ? 'border-l-teal-600'
-          : 'border-l-slate-300';
-
   return (
-    <Card className={`p-4 border-l-4 ${accent}`}>
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">{value}</span>
-        {unit && <span className="text-xs font-medium text-slate-500">{unit}</span>}
+    <div
+      data-glass-card="1"
+      className="p-4 min-w-0 !rounded-[18px]"
+    >
+      <p className="text-xs font-medium text-[#71717a] leading-snug">{label}</p>
+      <div className="mt-1 flex items-baseline gap-1.5">
+        <span className={`text-[22px] font-semibold leading-tight tabular-nums tracking-tight ${TONE_VALUE[tone]}`}>{value}</span>
+        {unit && <span className="text-xs font-medium text-[#71717a]">{unit}</span>}
       </div>
-      {sub && <p className="mt-1 text-xs text-slate-500 tabular-nums">{sub}</p>}
-    </Card>
+      {sub && <p className="mt-0.5 text-xs text-[#71717a] tabular-nums truncate" title={sub}>{sub}</p>}
+    </div>
   );
 }
 
@@ -52,7 +59,7 @@ export function SkeletonBlock({ className = 'h-48 w-full' }: { className?: strin
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-xl bg-slate-200/70 ${className}`}
+      className={`animate-pulse rounded-[24px] bg-white/50 ${className}`}
     />
   );
 }
@@ -67,10 +74,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-3 border-b border-black/[0.06]">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#18181b]">{title}</h1>
+        {subtitle && <p className="text-[13px] text-[#71717a]">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

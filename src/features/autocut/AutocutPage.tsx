@@ -20,9 +20,9 @@ export function AutocutPage({
   const totalLost = useMemo(() => stats.reduce((a, s) => a + s.pairsLost, 0), [stats]);
 
   const statusBadge = (status: 'good' | 'warn' | 'bad') => {
-    if (status === 'good') return { cls: 'bg-emerald-100 text-emerald-800', label: t.autocut.goodLabel };
-    if (status === 'warn') return { cls: 'bg-amber-100 text-amber-800', label: t.autocut.warnLabel };
-    return { cls: 'bg-rose-100 text-rose-800', label: t.autocut.badLabel };
+    if (status === 'good') return { cls: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300', label: t.autocut.goodLabel };
+    if (status === 'warn') return { cls: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300', label: t.autocut.warnLabel };
+    return { cls: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300', label: t.autocut.badLabel };
   };
 
   return (
@@ -30,10 +30,10 @@ export function AutocutPage({
       <PageHeader title={t.autocut.title} subtitle={t.autocut.subtitle} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiTile label="Avg OEE" value={`${avgOee.toFixed(1)}%`} sub={t.autocut.oeeFormula} tone={avgOee >= 78 ? 'teal' : avgOee >= 70 ? 'amber' : 'rose'} />
+        <KpiTile label="Avg OEE" value={`${avgOee.toFixed(1)}%`} sub={t.autocut.oeeFormula} tone={avgOee >= 78 ? 'blue' : avgOee >= 70 ? 'amber' : 'rose'} />
         <KpiTile label="Machines" value={stats.length} tone="neutral" />
         <KpiTile label={t.autocut.pairsLost} value={totalLost.toLocaleString()} unit={t.common.pairs} tone="rose" />
-        <KpiTile label={t.autocut.cycleRefTitle} value={(acCtSeed as unknown[]).length} sub="ATOM · EMMA · FOAM" tone="neutral" />
+        <KpiTile label={t.autocut.cycleRefTitle} value={(acCtSeed as unknown[]).length} sub="ATOM · EMMA · EM" tone="neutral" />
       </div>
 
       <Card className="p-4">
@@ -41,9 +41,19 @@ export function AutocutPage({
           <p className="py-10 text-center text-sm text-slate-500">{t.common.noData}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[700px] table-fixed text-sm">
+              <colgroup>
+                <col className="w-[120px]" />
+                <col className="w-[80px]" />
+                <col className="w-[104px]" />
+                <col className="w-[84px]" />
+                <col className="w-[84px]" />
+                <col className="w-[84px]" />
+                <col className="w-[84px]" />
+                <col className="w-[96px]" />
+              </colgroup>
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
+                <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">{t.common.machine}</th>
                   <th className="py-2 pr-3 text-right">OEE</th>
                   <th className="py-2 pr-3">{t.common.status}</th>
@@ -58,19 +68,19 @@ export function AutocutPage({
                 {stats.map((row) => {
                   const badge = statusBadge(row.status);
                   return (
-                    <tr key={row.machine} className="border-b border-slate-100">
-                      <td className="py-2.5 pr-3 font-semibold text-slate-900">{row.machine}</td>
-                      <td className="py-2.5 pr-3 text-right font-bold tabular-nums text-slate-900">{row.oee.toFixed(1)}%</td>
+                    <tr key={row.machine} className="border-b border-slate-100 dark:border-slate-800">
+                      <td className="py-2.5 pr-3 font-semibold text-slate-900 dark:text-slate-100">{row.machine}</td>
+                      <td className="py-2.5 pr-3 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{row.oee.toFixed(1)}%</td>
                       <td className="py-2.5 pr-3">
                         <span className={`inline-flex rounded px-2 py-0.5 text-xs font-semibold ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{row.availability.toFixed(1)}%</td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{row.performance.toFixed(1)}%</td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{row.quality.toFixed(1)}%</td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{row.unplannedMin}m</td>
-                      <td className="py-2.5 text-right tabular-nums font-semibold text-rose-700">
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700 dark:text-slate-300">{row.availability.toFixed(1)}%</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700 dark:text-slate-300">{row.performance.toFixed(1)}%</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700 dark:text-slate-300">{row.quality.toFixed(1)}%</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700 dark:text-slate-300">{row.unplannedMin}m</td>
+                      <td className="py-2.5 text-right tabular-nums font-semibold text-rose-700 dark:text-rose-400">
                         {row.pairsLost.toLocaleString()}
                       </td>
                     </tr>

@@ -4,11 +4,11 @@
 Modular rebuild of the SA2 Downtime Management web app for **SA1** (AG Samho), located in `sa1-downtime-management/`. The original single-file v1.42.5 app (`../sa2-live/`, `../deploy/`, `../backend/`) is kept intact as reference — do not modify it from here unless explicitly asked.
 
 ## Tech Stack
-- **Frontend:** React 19, Vite 6, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), React Router 7, Recharts 2, Lucide React
+- **Frontend:** React 19, Vite 6, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), React Router 7, Recharts 2, Lucide React, Three.js (`layout/`), SheetJS `xlsx` (`analytics/` & `records/` import)
 - **API:** Vercel Serverless Functions (`api/`) with Zod validation
 - **Database:** Turso (libSQL / SQLite) via `@libsql/client`
-- **Offline fallback:** `public/seed-normalized.json` + `localStorage` when `/api/health` is unreachable or `TURSO_DATABASE_URL` is unset (original `public/seed.json` kept intact)
-- **Tests:** Vitest (`src/domain/domain.test.ts`)
+- **Live / Offline fallback:** `src/services/api.ts` probes `/api/health` (Turso), falls back to the SA2 Google Apps Script Sheet endpoint (`SHEET_URL`), then `public/seed-normalized.json` + `localStorage` (`public/seed.json` kept intact)
+- **Tests:** Vitest (`src/domain/domain.test.ts` — 22 unit tests)
 
 ## Key Commands
 Run from `sa1-downtime-management/`:
@@ -29,25 +29,36 @@ npm run migrate:sheet  # Load v1 Apps Script JSON dump -> Turso (pass export.jso
 - `api/health.ts`, `api/records.ts`, `api/records-replace-dept.ts`, `api/config.ts` — Vercel serverless endpoints (`records` reads from `records_v` and writes normalized rows).
 - `scripts/migrate-seed.ts`, `scripts/migrate-sheet.ts` — Turso migration scripts (use `db.executeMultiple`, seed dimension tables, then upsert normalized records; `migrate-seed.ts` prefers `public/seed-normalized.json`).
 - `src/domain/` — Pure TypeScript business logic (zero React imports):
-  - `types.ts`, `constants.ts`, `acCtSeed.json` (317 rows)
+  - `types.ts`, `constants.ts` (SA1 `CS_LINES`, `C2B_WORKSHOPS`, `C2B_LINES`, `AC_TYPES`, `AC_MACHINES`, `DEFAULT_CONFIG.models`), `acCtSeed.json` (317 rows)
   - `duration.ts` (HH:mm parsing, overnight wrap, legacy `[Andon ...]` tag parsing)
-  - `analytics.ts` (C2B rollup, KPIs, Target DT / UCL `mean + 3σ`, Mode Pareto + top-10 process drill-down, Top 10 machines, regression `lostOf`, Autocut OEE `A × P × Q` + `lostAcPairs`)
+  - `analytics.ts` (C2B rollup, KPIs, Target DT / UCL `mean + 3σ`, Mode Pareto + top-10 process drill-down, Top 10 machines, regression `lostOf`, Autocut OEE `A × P × Q` + `lostAcPairs`, output correlation, DT heatmap)
+  - `balancing.ts` (Yamazumi / takt / line balancing + keyword mode suggestion)
+  - `output.ts` (Excel/sheet row parsing for daily output and downtime records)
   - `validation.ts` (data quality audit checks)
   - `domain.test.ts` (unit tests)
 - `src/i18n/translations.ts` — Typed **VI / EN / KO** dictionaries using Lean Manufacturing terminology. Every new UI string must be added to all three languages.
-- `src/services/api.ts` — Frontend API client with automatic Turso probe and `localStorage` / `seed.json` offline fallback.
+- `src/services/api.ts` — Frontend API client (`turso` → `sheet` → `offline` fallback with `localStorage` queue/cache).
 - `src/components/` — Shared UI primitives (`Card`, `KpiTile`, `PageHeader`, `SkeletonBlock`, `ToastBanner`).
 - `src/features/` — Route modules:
-  - `dashboard/` (`/`) — Opens on **C2B** by default; Action Needed bar, KPI strip, C2B breakdown, Target DT / UCL trend, Mode Pareto drill-down, Top 10 machines.
-  - `quick-entry/` (`/input`) — Tablet-first 2-tap Stop/Start timer, QR query params (`?dp=&l=&m=`), big T/Q/M/C/O/P buttons, 6s Undo toast.
-  - `records/` (`/records`) — Records table, add/delete with 6s Undo, CSV export, Data Audit tab.
-  - `andon/` (`/andon`) — Call → Arrive → Repair response metrics.
-  - `autocut/` (`/autocut`) — OEE machine table (≥78% good, 70–78% watch, <70% critical), pairs lost, cycle time count.
+  - `dashboard/` (`/`) — Opens on **C2B** by default; 3-row stacked header (`Dashboard · <dept>`, `Chuyền sản xuất` without `All (excl. AC)` pill, `Khu cắt tự động` with clickable `ATOM`/`EMMA`/`EM` images + counts); dark filter bar with workshop/machine-type pills (no `Tất cả` pill on any tab; C2B defaults to `A`, Autocut defaults to `ATOM`, CS shows `F`), `All` default on Model dropdown (9 SA1 models, excluding legacy `530`/`740`), C2B breakdown ordered `STT · ASS · STF`, Target DT / UCL trend, Mode Pareto drill-down, Top 10 machines (`table-fixed`).
+  - `analytics/` (`/analytics`) — Output Excel import, DT-vs-output regression scatter, per-dept table, line × date heatmap.
+  - `balancing/` (`/lb`) — Line Balancing / Yamazumi station editor and process match table.
+  - `layout/` (`/layout`) — 3D factory layout view (Three.js).
+  - `quick-entry/` (`/input`) — Tablet-first 2-tap Stop/Start timer, QR query params (`?dp=&l=&m=`), grouped `<select>` for C2B (`A01–A14`, `B01–B11`) and CS (`F01–F30`), big T/Q/M/C/O/P buttons, PWA install prompt, 6s Undo toast.
+  - `records/` (`/records`) — Records table (`table-fixed`), add/delete with 6s Undo, CSV export, Data Audit tab.
+  - `andon/` (`/andon`) — Call → Arrive → Repair response metrics (`table-fixed`).
+  - `autocut/` (`/autocut`) — OEE machine table (`table-fixed`, ≥78% good, 70–78% watch, <70% critical), pairs lost, cycle time count (`ATOM · EMMA · EM`).
   - `projects/` (`/projects`) — Kaizen / Action Plan tracker.
-  - `settings/` (`/settings`) — Target DT limits, Turso connection status, JSON backup, seed reload.
+  - `settings/` (`/settings`) — Target DT limits, keyword rules, Turso/Sheet connection status, JSON backup, seed reload.
+- `public/` — PWA manifest/icons/`sw.js`, self-hosted `DM Sans` fonts, machine thumbnails (`ac-atom.webp`, `ac-emma.webp`, `ac-em.png` flipped via CSS `scaleX(-1)`, legacy `ac-foam.webp` retained).
 
 ## Domain Rules & Guardrails
-- **Departments:** `CS`, `Stitching`, `Assembly`, `Stockfitting`, `Autocut`. `C2B` groups Stitching + Stockfitting + Assembly. `All` excludes `Autocut`.
+- **Departments & SA1 line structure:**
+  - `CS`: 30 lines (`F01`–`F30`).
+  - `C2B` (`Stitching` / `STT`, `Assembly` / `ASS`, `Stockfitting` / `STF`): 2 workshops — **A** (`A01`–`A14`, 14 lines) and **B** (`B01`–`B11`, 11 lines), 25 lines total; every line covers `STT`, `ASS`, `STF`.
+  - `Autocut`: 24 machines — `ATOM` (`ATOM-01`–`ATOM-13`, 13), `EMMA` (`EMMA-01`, 1), `EM` (`EM-01`–`EM-10`, 10). Always match type prefixes with trailing dash (`${type}-`) so `EMMA-*` never collides with `EM-*`.
+  - `All` (used in Analytics) excludes `Autocut`.
+- **SA1 default models (`DEFAULT_CONFIG.models`):** `GR740`, `IZ740`, `MW860 V15`, `MW880 V15`, `MW880 V16`, `MW880G V14 GTX`, `MW880G V15 GTX`, `PZ740`, `U740 V2`. Legacy `530` and `740` are excluded from the Dashboard Model dropdown.
 - **Planned modes:** `C1`, `C2`, `O2`, `O6`, `QCO`, and Autocut `P1–P8`. All other modes count as unplanned downtime.
 - **Pairs lost (`lostOf`):** Only show regression-based lost pairs when slope `b < 0` and `n >= 3`.
 - **Autocut pairs lost (`lostAcPairs`):** `round(dtMinutes * 60 / cycleTimeSec)`.
@@ -55,7 +66,7 @@ npm run migrate:sheet  # Load v1 Apps Script JSON dump -> Turso (pass export.jso
 - **Security:** `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are **server-side only**. Never prefix them with `VITE_` or import `@libsql/client` inside `src/`. Auth is intentionally deferred (`requireWriteAccess()` currently returns `true`).
 
 ## UI/UX Standards
-- Light mode by default (`#f8fafc` background, `#ffffff` cards, `#0f766e` teal accent, `#0f172a` ink), defined via `@theme` tokens in `src/index.css` (`--color-surface`, `--color-ink`, `--color-border`, `--color-control`, `--shadow-card`).
+- Keep `Be Vietnam Pro` via Google Fonts (`index.html`), Liquid Glass theme tokens in `src/index.css`, and prevent horizontal layout shift for dynamic text (fixed/min widths on sync pill, filter labels, model select, `invisible pointer-events-none` on `Xoá lọc`, `truncate` + `title` on long labels, `table-fixed` + `<colgroup>` on data tables, matching skeleton columns).
 - Use `tabular-nums` on KPIs, times, percentages, and numeric table columns.
 - Use sentence-case untracked labels (no uppercase micro-labels or eyebrows), spaced flex/columns instead of middle-dot meta strings, and `min-h-8` (32px+) interactive controls with `border-control` (`#64748b`) input borders.
 - Maintain WCAG AA contrast, visible 2px focus rings, `aria-label` on icon-only buttons, `prefers-reduced-motion`, `overflow-x: clip`, and pair semantic status colors with text labels/icons (never color alone).
@@ -70,5 +81,5 @@ npm run test && npm run typecheck && npm run build
 
 ## Deferred Roadmap
 - Auth / RBAC middleware inside `api/_lib/db.ts` (`requireWriteAccess()`).
-- Phase 3 modules: Line Balancing (Yamazumi), 3D Layout designer, and Output Excel import wired into correlation scatter plots.
-- Code-splitting Recharts to clear the Vite 500 kB chunk warning.
+- Disconnect SA1 from SA2 live Google Sheet once Turso / SA1 Sheet backend and clean SA1 seed data are ready.
+- Code-splitting Recharts / Three.js / xlsx chunks to clear the Vite 500 kB chunk warning.

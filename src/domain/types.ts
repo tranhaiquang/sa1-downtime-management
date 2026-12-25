@@ -45,12 +45,37 @@ export interface DailyOutputPoint {
   planPct: number;
 }
 
+export interface LBStation {
+  id: string;
+  name: string;
+  ct: number;       // cycle time, seconds per pair
+  workers: number;
+  kind: 'VA' | 'NVA' | 'NNVA';
+}
+
+export interface LBModel {
+  id: string;
+  name: string;
+  demand: number;   // pairs per shift
+  availMin: number; // working minutes per shift
+  stations: LBStation[];
+}
+
+export interface LayoutItem {
+  id: string;
+  code: string;     // machine code (matches record.m / record.l)
+  x: number;
+  z: number;
+  rot: number;      // degrees
+}
+
 export interface ActionProject {
   id: string;
   title: string;
   dept: ViewDept;
   line: string;
   owner: string;
+  startDate?: string; // YYYY-MM-DD (Gantt start; defaults to dueDate-based span in UI)
   dueDate: string; // YYYY-MM-DD
   status: 'open' | 'in_progress' | 'done';
   targetPct: number;
@@ -65,6 +90,10 @@ export interface AppConfig {
   proj: ActionProject[];
   projAc: ActionProject[];
   acCt: Array<[string, string, string, number]>; // [machineType, model, part, cycleSec]
+  output?: DailyOutputPoint[];
+  lbModels?: LBModel[];
+  layout?: LayoutItem[];
+  kwRules?: Array<{ keyword: string; mode: string }>;
   [key: string]: unknown;
 }
 

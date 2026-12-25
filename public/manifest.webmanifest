@@ -1,0 +1,17 @@
+{
+  "name": "SA2 Downtime · Nhập tại chuyền",
+  "short_name": "SA2 DT",
+  "description": "Ghi downtime tại chuyền: bấm Máy dừng, Đã chạy lại, chọn mode, Lưu",
+  "lang": "vi",
+  "start_url": "/input",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f4f5",
+  "theme_color": "#18181b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

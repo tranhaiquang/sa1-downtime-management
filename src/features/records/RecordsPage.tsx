@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Download, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react';
 import { DEPTS, FIXED_MODES } from '../../domain/constants';
+import { parseRecordRows } from '../../domain/output';
 import { calcDurationMinutes, todayISO } from '../../domain/duration';
 import { auditRecords } from '../../domain/validation';
 import type { Dept, DowntimeRecord, Lang } from '../../domain/types';
@@ -104,15 +105,42 @@ export function RecordsPage({
             <button
               type="button"
               onClick={exportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               <Download className="w-4 h-4" aria-hidden="true" />
               {t.records.exportCsv}
             </button>
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#0f766e] bg-white dark:bg-slate-800 hover:bg-[#f0fdfa] dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-medium text-[#115e59] dark:text-[#5eead4] cursor-pointer min-h-8">
+              <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+              {t.records.importExcel}
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="sr-only"
+                aria-label={t.records.importExcel}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    const XLSX = await import('xlsx');
+                    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = (ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : []) as unknown[][];
+                    const { records: parsed } = parseRecordRows(rows);
+                    for (const r of parsed) {
+                      await onAdd({ ...r, id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` });
+                    }
+                  } catch {
+                    // invalid file: nothing imported
+                  }
+                }}
+              />
+            </label>
             <button
               type="button"
               onClick={() => setShowAdd((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 px-3 py-1.5 text-sm font-medium text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-3 py-1.5 text-sm font-medium text-white"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               {t.records.addRecord}
@@ -124,51 +152,51 @@ export function RecordsPage({
       {showAdd && (
         <Card className="p-4">
           <form onSubmit={handleAdd} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 items-end">
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.quick.chooseDept}
               <select
                 value={newRec.dp}
                 onChange={(e) => setNewRec({ ...newRec, dp: e.target.value as Dept })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
                 {DEPTS.map((d) => (
                   <option key={d} value={d}>{t.depts[d]}</option>
                 ))}
               </select>
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.common.date}
               <input
                 type="date"
                 value={newRec.d}
                 onChange={(e) => setNewRec({ ...newRec, d: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
                 required
               />
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.common.line}
               <input
                 value={newRec.l}
                 onChange={(e) => setNewRec({ ...newRec, l: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
                 required
               />
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.common.machine}
               <input
                 value={newRec.m}
                 onChange={(e) => setNewRec({ ...newRec, m: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
               />
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.common.mode}
               <select
                 value={newRec.md}
                 onChange={(e) => setNewRec({ ...newRec, md: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               >
                 {FIXED_MODES.map((m) => (
                   <option key={m.code} value={m.code}>
@@ -177,23 +205,23 @@ export function RecordsPage({
                 ))}
               </select>
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.common.start}
               <input
                 type="time"
                 value={newRec.s}
                 onChange={(e) => setNewRec({ ...newRec, s: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
                 required
               />
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {t.common.end}
               <input
                 type="time"
                 value={newRec.e}
                 onChange={(e) => setNewRec({ ...newRec, e: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
                 required
               />
             </label>
@@ -202,20 +230,20 @@ export function RecordsPage({
               <input
                 value={newRec.p}
                 onChange={(e) => setNewRec({ ...newRec, p: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
               />
             </label>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 rounded-lg bg-teal-700 hover:bg-teal-800 px-3 py-1.5 text-sm font-semibold text-white"
+                className="flex-1 rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-3 py-1.5 text-sm font-semibold text-white"
               >
                 {t.common.save}
               </button>
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 {t.common.cancel}
               </button>
@@ -233,7 +261,7 @@ export function RecordsPage({
             aria-selected={tab === 'all'}
             onClick={() => setTab('all')}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-              tab === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              tab === 'all' ? 'bg-slate-900 dark:bg-[#0f766e] text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
             }`}
           >
             {t.records.tabAll} ({filtered.length})
@@ -244,7 +272,7 @@ export function RecordsPage({
             aria-selected={tab === 'audit'}
             onClick={() => setTab('audit')}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 ${
-              tab === 'audit' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              tab === 'audit' ? 'bg-amber-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
             }`}
           >
             <AlertTriangle className="w-4 h-4" aria-hidden="true" />
@@ -258,7 +286,7 @@ export function RecordsPage({
               aria-label={t.quick.chooseDept}
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
             >
               <option value="ALL">{t.depts.All}</option>
               {DEPTS.map((d) => (
@@ -272,7 +300,7 @@ export function RecordsPage({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.common.search}
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm w-56"
+                className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm w-56"
               />
             </div>
           </div>
@@ -282,9 +310,21 @@ export function RecordsPage({
       {tab === 'all' ? (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto max-h-[580px]">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
-                <tr className="text-left text-xs font-semibold text-slate-500">
+            <table className="w-full min-w-[820px] table-fixed text-sm">
+              <colgroup>
+                <col className="w-[104px]" />
+                <col className="w-[104px]" />
+                <col className="w-[68px]" />
+                <col className="w-[96px]" />
+                <col />
+                <col className="w-[68px]" />
+                <col className="w-[68px]" />
+                <col className="w-[76px]" />
+                <col className="w-[72px]" />
+                <col className="w-[56px]" />
+              </colgroup>
+              <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0">
+                <tr className="text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-3">{t.common.date}</th>
                   <th className="py-2.5 px-3">{t.quick.chooseDept}</th>
                   <th className="py-2.5 px-3">{t.common.line}</th>
@@ -299,19 +339,19 @@ export function RecordsPage({
               </thead>
               <tbody>
                 {filtered.slice(0, 200).map((r) => (
-                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/70">
-                    <td className="py-2 px-3 tabular-nums text-slate-700 whitespace-nowrap">{r.d}</td>
-                    <td className="py-2 px-3 text-slate-600">{r.dp}</td>
-                    <td className="py-2 px-3 font-medium text-slate-900">{r.l}</td>
-                    <td className="py-2 px-3 text-slate-700">{r.m}</td>
-                    <td className="py-2 px-3 text-slate-600 max-w-[200px] truncate" title={r.p}>{r.p}</td>
-                    <td className="py-2 px-3 tabular-nums text-slate-700">{r.s}</td>
-                    <td className="py-2 px-3 tabular-nums text-slate-700">{r.e}</td>
-                    <td className="py-2 px-3 text-right tabular-nums font-semibold text-slate-900">
+                  <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/60">
+                    <td className="py-2 px-3 tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">{r.d}</td>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{r.dp}</td>
+                    <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100">{r.l}</td>
+                    <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{r.m}</td>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={r.p}>{r.p}</td>
+                    <td className="py-2 px-3 tabular-nums text-slate-700 dark:text-slate-300">{r.s}</td>
+                    <td className="py-2 px-3 tabular-nums text-slate-700 dark:text-slate-300">{r.e}</td>
+                    <td className="py-2 px-3 text-right tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                       {calcDurationMinutes(r.s, r.e)}m
                     </td>
                     <td className="py-2 px-3">
-                      <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
+                      <span className="inline-block rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-800 dark:text-slate-200">
                         {r.md || '—'}
                       </span>
                     </td>
@@ -320,7 +360,7 @@ export function RecordsPage({
                         type="button"
                         aria-label={`${t.common.delete} ${r.l} ${r.s}`}
                         onClick={() => onDelete(r)}
-                        className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -342,22 +382,22 @@ export function RecordsPage({
               {t.records.noIssues}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto">
               {issues.slice(0, 200).map((issue, i) => (
                 <li key={`${issue.recordId}-${issue.code}-${i}`} className="py-2.5 flex items-start justify-between gap-3 text-sm">
                   <div className="flex items-start gap-2">
                     <span
                       className={`mt-0.5 inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold ${
                         issue.severity === 'error'
-                          ? 'bg-rose-100 text-rose-800'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300'
+                          : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
                       }`}
                     >
                       {issue.severity === 'error' ? t.records.error : t.records.warn}
                     </span>
                     <div>
-                      <p className="font-medium text-slate-900">{issue.message}</p>
-                      <p className="text-xs text-slate-500 font-mono">{issue.recordId} · {issue.field}</p>
+                      <p className="font-medium text-slate-900 dark:text-slate-100">{issue.message}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{issue.recordId} · {issue.field}</p>
                     </div>
                   </div>
                 </li>

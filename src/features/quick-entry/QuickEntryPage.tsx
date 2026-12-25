@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Play, RotateCcw, Square } from 'lucide-react';
-import { DEPTS, FIXED_MODES, MODE_CATEGORIES, qLineKey } from '../../domain/constants';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Play, RotateCcw, Square } from 'lucide-react';
+import { C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEPTS, FIXED_MODES, MODE_CATEGORIES, MODE_MAP, qLineKey } from '../../domain/constants';
+import { suggestMode } from '../../domain/balancing';
 import { calcDurationMinutes, nowHHMM, todayISO } from '../../domain/duration';
-import type { Dept, DowntimeRecord, Lang, ModeCategory } from '../../domain/types';
+import type { AppConfig, Dept, DowntimeRecord, Lang, ModeCategory } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
-import { Card, PageHeader } from '../../components/UiPrimitives';
 
 const LS_LAST = 'sa1.quick.last';
 
 export function QuickEntryPage({
   records,
+  config,
   t,
   lang,
   onSave,
 }: {
   records: DowntimeRecord[];
+  config: AppConfig;
   t: Translations;
   lang: Lang;
   onSave: (rec: DowntimeRecord) => Promise<void>;
@@ -36,8 +38,17 @@ export function QuickEntryPage({
   const qrDp = params.get('dp') as Dept | null;
   const qrLine = params.get('l');
 
-  const [dp, setDp] = useState<Dept>(qrDp && DEPTS.includes(qrDp) ? qrDp : savedLast.dp ?? 'CS');
-  const [line, setLine] = useState<string>(qrLine ? qLineKey(qrLine) : savedLast.l ?? '16');
+  const initialDp: Dept = qrDp && DEPTS.includes(qrDp) ? qrDp : savedLast.dp ?? 'CS';
+  const defaultLineFor = (d: Dept) => (d === 'CS' ? 'F01' : C2B_DEPTS.includes(d) ? 'A01' : '16');
+  const initialLineRaw = qrLine ? qLineKey(qrLine) : savedLast.l ?? defaultLineFor(initialDp);
+  const normalizeLineFor = (d: Dept, l: string) =>
+    d === 'CS' && !CS_LINES.includes(l)
+      ? 'F01'
+      : C2B_DEPTS.includes(d) && !C2B_LINES.includes(l)
+        ? 'A01'
+        : l;
+  const [dp, setDp] = useState<Dept>(initialDp);
+  const [line, setLine] = useState<string>(normalizeLineFor(initialDp, initialLineRaw));
   const [machine, setMachine] = useState<string>(params.get('m') ?? '');
   const [process, setProcess] = useState<string>('');
   const [operator, setOperator] = useState<string>(savedLast.o ?? '');
@@ -49,6 +60,17 @@ export function QuickEntryPage({
   const [runningSince, setRunningSince] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [error, setError] = useState<string>('');
+  const [installEv, setInstallEv] = useState<{ prompt: () => Promise<void> } | null>(null);
+  useEffect(() => {
+    const h = (e: Event) => { e.preventDefault(); setInstallEv(e as unknown as { prompt: () => Promise<void> }); };
+    window.addEventListener('beforeinstallprompt', h);
+    return () => window.removeEventListener('beforeinstallprompt', h);
+  }, []);
+  const applySuggest = (text: string) => {
+    const code = suggestMode(text, config.kwRules);
+    const def = code ? MODE_MAP.get(code) : undefined;
+    if (def) { setMode(def.code); setCat(def.cat); }
+  };
 
   useEffect(() => {
     if (runningSince === null) return;
@@ -128,96 +150,166 @@ export function QuickEntryPage({
     setNote('');
   };
 
+  const isC2bDept = C2B_DEPTS.includes(dp);
+
   return (
-    <div className="max-w-xl mx-auto space-y-4">
-      <PageHeader title={t.quick.title} subtitle={t.quick.subtitle} />
-
-      {/* Today summary strip */}
-      <Card className="p-3.5 bg-teal-50/70 border-teal-200 flex items-center justify-between text-sm">
-        <span className="font-medium text-teal-900">
-          {t.quick.todaySummary} · {dp} {line}
-        </span>
-        <span className="font-bold text-teal-900 tabular-nums">
-          {todayStats.count} {t.common.events} · {todayStats.totalMin} {t.common.minutes}
-        </span>
-      </Card>
-
-      {/* Big 2-step Stop/Start button */}
-      <Card className="p-4 text-center">
-        {runningSince === null ? (
-          <button
-            type="button"
-            onClick={handleStopTap}
-            className="w-full min-h-20 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold text-lg tracking-wide flex items-center justify-center gap-3 shadow-sm transition-colors"
+    <div data-qwrap="" className="max-w-[520px] mx-auto flex flex-col gap-3">
+      <div data-q="head" data-qglass="1" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[#18181b]">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-black/[0.06] text-[#18181b] hover:bg-black/[0.1] shrink-0"
+            aria-label="Back to dashboard"
           >
-            <Square className="w-6 h-6 fill-current" aria-hidden="true" />
-            {t.quick.stepStop}
-          </button>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-rose-700">
-              {t.quick.runningTimer}
-            </p>
-            <p className="text-4xl font-bold text-rose-600 tabular-nums">{fmtElapsed(elapsedSec)}</p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handleStartTap}
-                className="flex-1 min-h-16 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg flex items-center justify-center gap-2 transition-colors"
-              >
-                <Play className="w-6 h-6 fill-current" aria-hidden="true" />
-                {t.quick.stepStart}
-              </button>
-              <button
-                type="button"
-                aria-label={t.quick.resetTimer}
-                onClick={() => {
-                  setRunningSince(null);
-                  setElapsedSec(0);
-                }}
-                className="px-4 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-              >
-                <RotateCcw className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold leading-tight truncate">{t.quick.title}</h1>
+            <p className="text-xs text-[#52525b] truncate">{t.quick.subtitle}</p>
           </div>
-        )}
-      </Card>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center justify-center h-8 min-w-[180px] px-3 rounded-full bg-[#f0fdfa] text-[#134e4a] text-xs font-semibold tabular-nums whitespace-nowrap border border-[#99f6e4]">
+            {dp} {line} · {todayStats.count} {t.common.events} · {todayStats.totalMin}′
+          </span>
+          {installEv && (
+            <button type="button" onClick={() => void installEv.prompt()} className="inline-flex items-center h-8 px-3 rounded-full bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-semibold cursor-pointer">
+              {t.quick.install}
+            </button>
+          )}
+        </div>
+      </div>
 
-      <Card className="p-4">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-xs font-semibold text-slate-600">{t.quick.chooseDept}</span>
+      {/* Left Column (tablet): Big Stop/Start Timer + Today summary */}
+      <section data-q="qa" data-glass-card="1" className="p-4 flex flex-col gap-4">
+        <div className="text-center">
+          {runningSince === null ? (
+            <button
+              type="button"
+              onClick={handleStopTap}
+              className="w-full min-h-20 rounded-2xl bg-[#e5484d] hover:bg-[#dc2626] active:scale-[0.99] text-white font-bold text-xl tracking-wide flex items-center justify-center gap-3 shadow-sm cursor-pointer"
+            >
+              <Square className="w-6 h-6 fill-current" aria-hidden="true" />
+              {t.quick.stepStop}
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs font-semibold text-rose-700">
+                {t.quick.runningTimer}
+              </p>
+              <p className="text-5xl font-bold text-[#e5484d] tabular-nums inline-block min-w-[5ch] text-center">{fmtElapsed(elapsedSec)}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleStartTap}
+                  className="flex-1 min-h-16 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Play className="w-6 h-6 fill-current" aria-hidden="true" />
+                  {t.quick.stepStart}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t.quick.resetTimer}
+                  onClick={() => {
+                    setRunningSince(null);
+                    setElapsedSec(0);
+                  }}
+                  className="px-4 rounded-2xl border border-black/10 bg-white/80 text-[#3f3f46] hover:bg-white cursor-pointer"
+                >
+                  <RotateCcw className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="text-[13px] font-medium text-[#52525b]">{t.quick.chooseDept}</span>
+            <select
+              value={dp}
+              onChange={(e) => {
+                const next = e.target.value as Dept;
+                setDp(next);
+                setLine(normalizeLineFor(next, line));
+              }}
+              className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b]"
+            >
+              {DEPTS.map((d) => (
+                <option key={d} value={d}>
+                  {t.depts[d]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[13px] font-medium text-[#52525b]">{t.quick.chooseLine}</span>
+            {isC2bDept ? (
               <select
-                value={dp}
-                onChange={(e) => setDp(e.target.value as Dept)}
-                className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white"
+                value={line}
+                onChange={(e) => setLine(e.target.value)}
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b] tabular-nums"
+                required
               >
-                {DEPTS.map((d) => (
-                  <option key={d} value={d}>
-                    {t.depts[d]}
+                <optgroup label={`${t.dashboard.workshop} A (${C2B_WORKSHOPS.A.length})`}>
+                  {C2B_WORKSHOPS.A.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={`${t.dashboard.workshop} B (${C2B_WORKSHOPS.B.length})`}>
+                  {C2B_WORKSHOPS.B.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            ) : dp === 'CS' ? (
+              <select
+                value={line}
+                onChange={(e) => setLine(e.target.value)}
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b] tabular-nums"
+                required
+              >
+                {CS_LINES.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="block">
-              <span className="text-xs font-semibold text-slate-600">{t.quick.chooseLine}</span>
+            ) : (
               <input
                 type="text"
                 value={line}
                 onChange={(e) => setLine(e.target.value)}
-                className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white"
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b]"
                 placeholder="16"
                 required
               />
-            </label>
-          </div>
+            )}
+          </label>
+        </div>
 
+        <label className="block">
+          <span className="text-[13px] font-medium text-[#52525b]">{t.quick.operatorOptional}</span>
+          <input
+            type="text"
+            value={operator}
+            onChange={(e) => setOperator(e.target.value)}
+            className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b]"
+          />
+        </label>
+      </section>
+
+      {/* Right Column (tablet): Category + Mode + Times + Save */}
+      <section data-q="qb" data-glass-card="1" className="p-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {/* Category big touch pills */}
           <div>
-            <span className="text-xs font-semibold text-slate-600">{t.quick.chooseCategory}</span>
-            <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+            <span className="text-[13px] font-medium text-[#52525b]">{t.quick.chooseCategory}</span>
+            <div className="mt-1.5 grid grid-cols-6 gap-2">
               {MODE_CATEGORIES.map((c) => (
                 <button
                   key={c}
@@ -227,10 +319,10 @@ export function QuickEntryPage({
                     const first = FIXED_MODES.find((m) => m.cat === c);
                     if (first) setMode(first.code);
                   }}
-                  className={`min-h-12 rounded-lg font-bold text-base border transition-colors ${
+                  className={`min-h-14 rounded-2xl font-bold text-base border cursor-pointer ${
                     cat === c
-                      ? 'bg-teal-700 text-white border-teal-700'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                      : 'bg-white/90 text-[#18181b] border-black/10 hover:bg-white'
                   }`}
                 >
                   {c}
@@ -241,17 +333,17 @@ export function QuickEntryPage({
 
           {/* Mode selection buttons */}
           <div>
-            <span className="text-xs font-semibold text-slate-600">{t.quick.chooseMode}</span>
-            <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <span className="text-[13px] font-medium text-[#52525b]">{t.quick.chooseMode}</span>
+            <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
               {modesInCat.map((m) => (
                 <button
                   key={m.code}
                   type="button"
                   onClick={() => setMode(m.code)}
-                  className={`min-h-11 px-3 py-2 rounded-lg border text-left text-sm transition-colors ${
+                  className={`min-h-12 px-3 py-2 rounded-xl border text-left text-sm cursor-pointer ${
                     mode === m.code
-                      ? 'bg-teal-50 border-teal-600 text-teal-900 font-semibold'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-[#f0fdfa] border-[#0f766e] text-[#134e4a] font-semibold'
+                      : 'bg-white/90 border-black/10 text-[#18181b] hover:bg-white'
                   }`}
                 >
                   <span className="font-bold mr-1.5">{m.code}</span>
@@ -263,67 +355,57 @@ export function QuickEntryPage({
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">{t.common.start}</span>
+              <span className="text-[13px] font-medium text-[#52525b]">{t.common.start}</span>
               <input
                 type="time"
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
-                className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm tabular-nums bg-white"
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm tabular-nums bg-white text-[#18181b]"
                 required
               />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">{t.common.end}</span>
+              <span className="text-[13px] font-medium text-[#52525b]">{t.common.end}</span>
               <input
                 type="time"
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
                 placeholder={nowHHMM()}
-                className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm tabular-nums bg-white"
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm tabular-nums bg-white text-[#18181b]"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">{t.quick.machineCode}</span>
+              <span className="text-[13px] font-medium text-[#52525b]">{t.quick.machineCode}</span>
               <input
                 type="text"
                 value={machine}
                 onChange={(e) => setMachine(e.target.value)}
                 placeholder="M1"
-                className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white"
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b]"
               />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">{t.quick.processName}</span>
+              <span className="text-[13px] font-medium text-[#52525b]">{t.quick.processName}</span>
               <input
                 type="text"
                 value={process}
-                onChange={(e) => setProcess(e.target.value)}
+                onChange={(e) => { setProcess(e.target.value); applySuggest(e.target.value); }}
                 placeholder="Back seam"
-                className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white"
+                className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b]"
               />
             </label>
           </div>
 
           <label className="block">
-            <span className="text-xs font-semibold text-slate-600">{t.quick.operatorOptional}</span>
-            <input
-              type="text"
-              value={operator}
-              onChange={(e) => setOperator(e.target.value)}
-              className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white"
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-xs font-semibold text-slate-600">{t.common.note}</span>
+            <span className="text-[13px] font-medium text-[#52525b]">{t.common.note}</span>
             <input
               type="text"
               value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="mt-1 w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white"
+              onChange={(e) => { setNote(e.target.value); applySuggest(e.target.value); }}
+              className="mt-1 w-full min-h-12 rounded-xl border border-black/15 px-3 text-sm bg-white text-[#18181b]"
             />
           </label>
 
@@ -331,12 +413,12 @@ export function QuickEntryPage({
 
           <button
             type="submit"
-            className="w-full min-h-12 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-base transition-colors"
+            className="w-full min-h-14 rounded-2xl bg-[#0f766e] hover:bg-[#115e59] text-white font-semibold text-base cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_20px_-8px_rgba(15,118,110,0.6)]"
           >
             {t.quick.saveEntry}
           </button>
         </form>
-      </Card>
+      </section>
     </div>
   );
 }

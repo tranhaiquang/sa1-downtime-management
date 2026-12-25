@@ -3,6 +3,22 @@ import type { Dept, ModeCategory, ModeDef } from './types';
 export const DEPTS: Dept[] = ['CS', 'Stitching', 'Assembly', 'Stockfitting', 'Autocut'];
 export const C2B_DEPTS: Dept[] = ['Stitching', 'Stockfitting', 'Assembly'];
 
+export const C2B_WORKSHOPS: Record<'A' | 'B', string[]> = {
+  A: Array.from({ length: 14 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`),
+  B: Array.from({ length: 11 }, (_, i) => `B${String(i + 1).padStart(2, '0')}`),
+};
+
+export const C2B_LINES: string[] = [...C2B_WORKSHOPS.A, ...C2B_WORKSHOPS.B];
+
+export const CS_LINES: string[] = Array.from({ length: 30 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`);
+
+const C2B_WORKSHOP_MAP = new Map<string, 'A' | 'B'>([
+  ...C2B_WORKSHOPS.A.map((l): [string, 'A'] => [l, 'A']),
+  ...C2B_WORKSHOPS.B.map((l): [string, 'B'] => [l, 'B']),
+]);
+
+export const getC2bWorkshop = (line: string): 'A' | 'B' | null => C2B_WORKSHOP_MAP.get(line.trim()) ?? null;
+
 export const LINE_PREFIX: Record<Dept, string> = {
   CS: 'CS',
   Stitching: 'STT',
@@ -14,10 +30,12 @@ export const LINE_PREFIX: Record<Dept, string> = {
 export const PLANNED_MODES = new Set<string>(['C1', 'C2', 'O2', 'O6', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
 export const AC_PLANNED_CODES = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'] as const;
 
+export const AC_TYPES = ['ATOM', 'EMMA', 'EM'] as const;
+
 export const AC_MACHINES: string[] = [
-  ...Array.from({ length: 12 }, (_, i) => `ATOM-${String(i + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 6 }, (_, i) => `EMMA-${String(i + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 4 }, (_, i) => `FOAM-${String(i + 1).padStart(2, '0')}`),
+  ...Array.from({ length: 13 }, (_, i) => `ATOM-${String(i + 1).padStart(2, '0')}`),
+  ...Array.from({ length: 1 }, (_, i) => `EMMA-${String(i + 1).padStart(2, '0')}`),
+  ...Array.from({ length: 10 }, (_, i) => `EM-${String(i + 1).padStart(2, '0')}`),
 ];
 
 export const QB_LINES: Record<'A' | 'B' | 'C' | 'E', string[]> = {
@@ -91,16 +109,30 @@ export const DEFAULT_CONFIG = {
     { id: 'S3', name: 'Shift 3', start: '22:00', end: '06:00', breakMin: 30 },
   ],
   lines: {
-    CS: ['12', '13', '14', '15', '16'],
-    Stitching: ['16', 'A01', 'A02', 'C01'],
-    Stockfitting: ['16', 'A01', 'A02', 'C01'],
-    Assembly: ['16', 'A01', 'A02', 'C01'],
+    CS: CS_LINES,
+    Stitching: C2B_LINES,
+    Stockfitting: C2B_LINES,
+    Assembly: C2B_LINES,
     Autocut: AC_MACHINES,
   },
-  models: ['YU680 V6', 'YP680V6', 'YE680 V6', 'YA680V6'],
+  models: [
+    'GR740',
+    'IZ740',
+    'MW860 V15',
+    'MW880 V15',
+    'MW880 V16',
+    'MW880G V14 GTX',
+    'MW880G V15 GTX',
+    'PZ740',
+    'U740 V2',
+  ],
   proj: [],
   projAc: [],
   acCt: [],
+  output: [],
+  lbModels: [],
+  layout: [],
+  kwRules: [],
 };
 
 export const isPlannedMode = (code: string): boolean => {
