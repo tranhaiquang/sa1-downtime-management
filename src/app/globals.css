@@ -102,7 +102,8 @@ header > .frame > a:first-child { color: white; }
 }
 .site-nav a:hover, .site-nav [aria-current] { color: var(--color-brand); }
 .site-nav [aria-current] { border-color: currentColor; font-weight: 700; }
-.site-nav a:last-child { margin-left: auto; }
+.site-nav a:first-child { margin-inline-start: auto; }
+.site-nav a:last-child { margin-inline-end: auto; }
 button, select, label[for], a[href] { cursor: pointer; }
 button, select, textarea, input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]) {
   border-radius: 6px; max-width: 100%;
