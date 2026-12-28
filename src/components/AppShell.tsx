@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, Smartphone, ChartNoAxesCombined, LayoutDashboard, Table2, Boxes, Settings, Siren, Scissors, Scale, ClipboardList } from 'lucide-react';
+import { Activity, Smartphone, ChartNoAxesCombined, LayoutDashboard, Table2, Settings, Scissors, ClipboardList } from 'lucide-react';
 import type { AppConfig, DowntimeRecord, Lang, ViewDept } from '@/domain/types';
 import { TRANSLATIONS, type Translations } from '@/i18n/translations';
 import { saveConfigPatchAction, toggleRecordsDeletedAction, upsertRecordsAction } from '@/lib/actions';
@@ -81,11 +81,8 @@ export function AppShell({
     ['/', t.nav.dashboard, LayoutDashboard],
     ['/analytics', t.nav.analytics, ChartNoAxesCombined],
     ['/records', t.nav.recordsShort, Table2],
-    ['/andon', t.nav.andonShort, Siren],
     ['/autocut', t.nav.autocut, Scissors],
-    ['/lb', t.nav.lineBalancing, Scale],
     ['/projects', t.nav.projects, ClipboardList],
-    ['/layout', t.nav.layout, Boxes],
     ['/settings', t.nav.settings, Settings],
   ] as const;
 
