@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { Plus, RotateCw, Trash2 } from 'lucide-react';
@@ -126,7 +128,7 @@ export function LayoutPage({
           const pct = dt?.pct ?? 0;
           const mins = dt?.minutes ?? 0;
           const barH = Math.min(6, 0.3 + mins / 60);
-          const barColor = pct >= redAtRef.current ? '#e11d48' : pct >= redAtRef.current / 2 ? '#f5a524' : '#0f766e';
+          const barColor = pct >= redAtRef.current ? '#e11d48' : pct >= redAtRef.current / 2 ? '#f5a524' : '#174785';
           const body = new T.Mesh(
             new T.BoxGeometry(2.2, 1.1, 1.5),
             new T.MeshStandardMaterial({ color: selRef.current === it.id ? '#fde68a' : '#334155', roughness: 0.6 })
@@ -271,7 +273,7 @@ export function LayoutPage({
   }, [items, dtByCode, redAt, selId]);
 
   const viewBtn = (label: string, fn: () => void) => (
-    <button type="button" onClick={fn} className="h-9 px-3 rounded-full bg-black/[0.05] text-sm font-medium text-[#18181b] dark:text-slate-100 hover:bg-black/[0.09] transition-colors">
+    <button type="button" onClick={fn} className="h-9 px-3 border border-control bg-white text-sm font-medium text-ink hover:bg-brand-soft">
       {label}
     </button>
   );
@@ -286,8 +288,8 @@ export function LayoutPage({
         subtitle={ly.subtitle}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 text-sm font-medium text-[#18181b] dark:text-slate-100 h-9 px-3 rounded-full bg-black/[0.05] cursor-pointer">
-              <input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} className="accent-[#0f766e] w-4 h-4" />
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-brand-hover min-h-9 px-3 rounded-md border border-brand bg-brand-soft cursor-pointer">
+              <input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} className="accent-brand w-4 h-4" />
               {ly.edit}
             </label>
             {viewBtn(ly.rotate, () => { camRef.current.az -= Math.PI / 4; } )}
@@ -322,7 +324,7 @@ export function LayoutPage({
                 className="mt-1 w-44 h-11 rounded-xl border border-[#d4d4d8] dark:border-slate-600 bg-white dark:bg-slate-900 px-3 text-sm text-[#18181b] dark:text-slate-100"
               />
             </label>
-            <button type="submit" className="inline-flex items-center gap-1.5 h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-sm font-semibold text-white">
+            <button type="submit" className="inline-flex items-center gap-1.5 h-11 rounded-xl bg-brand hover:bg-brand-hover px-4 text-sm font-semibold text-white">
               <Plus className="w-4 h-4" aria-hidden="true" /> {ly.addMachine}
             </button>
           </form>
@@ -371,7 +373,7 @@ export function LayoutPage({
 
         <div
           ref={containerRef}
-          className="mt-3 w-full h-[520px] rounded-[14px] overflow-hidden border border-[#e4e4e7] dark:border-slate-700 bg-[#eceef2]"
+          className="mt-4 w-full h-[clamp(320px,60dvh,760px)] rounded-lg overflow-hidden border border-border bg-slate-100"
           aria-label={ly.title}
         />
       </Card>

@@ -12,7 +12,7 @@ import {
   buildUpsertRecordStatements,
   normalizeRecord,
   type RawRecord,
-} from '../api/_lib/normalize.js';
+} from '../src/lib/normalize.js';
 
 const file = process.argv[2];
 if (!file) {

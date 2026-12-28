@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect } from 'react';
 import { Undo2, X } from 'lucide-react';
 
@@ -28,7 +30,7 @@ export function ToastBanner({
     toast.tone === 'error'
       ? 'bg-rose-950 text-rose-50 border-rose-800'
       : toast.tone === 'success'
-        ? 'bg-slate-900 text-white border-[#0f766e]'
+        ? 'bg-slate-900 text-white border-brand'
         : 'bg-slate-900 text-white border-slate-700';
 
   return (
@@ -49,7 +51,7 @@ export function ToastBanner({
                 toast.onUndo?.();
                 onDismiss();
               }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#0f766e] hover:bg-[#f0fdfa]0 px-2.5 py-1 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-brand hover:bg-brand-hover px-2.5 py-1 text-xs font-semibold text-white transition-colors"
             >
               <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
               {toast.undoLabel ?? 'Undo'}

@@ -1,3 +1,5 @@
+'use client';
+
 import { useMemo } from 'react';
 import { computeAutocutStats } from '../../domain/analytics';
 import acCtSeed from '../../domain/acCtSeed.json';
@@ -31,7 +33,7 @@ export function AutocutPage({
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <KpiTile label="Avg OEE" value={`${avgOee.toFixed(1)}%`} sub={t.autocut.oeeFormula} tone={avgOee >= 78 ? 'blue' : avgOee >= 70 ? 'amber' : 'rose'} />
-        <KpiTile label="Machines" value={stats.length} tone="neutral" />
+        <KpiTile label={t.common.machine} value={stats.length} tone="neutral" />
         <KpiTile label={t.autocut.pairsLost} value={totalLost.toLocaleString()} unit={t.common.pairs} tone="rose" />
         <KpiTile label={t.autocut.cycleRefTitle} value={(acCtSeed as unknown[]).length} sub="ATOM · EMMA · EM" tone="neutral" />
       </div>
@@ -40,7 +42,7 @@ export function AutocutPage({
         {stats.length === 0 ? (
           <p className="py-10 text-center text-sm text-slate-500">{t.common.noData}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[65dvh]">
             <table className="w-full min-w-[700px] table-fixed text-sm">
               <colgroup>
                 <col className="w-[120px]" />
@@ -52,7 +54,7 @@ export function AutocutPage({
                 <col className="w-[84px]" />
                 <col className="w-[96px]" />
               </colgroup>
-              <thead>
+              <thead className="sticky top-0">
                 <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">{t.common.machine}</th>
                   <th className="py-2 pr-3 text-right">OEE</th>

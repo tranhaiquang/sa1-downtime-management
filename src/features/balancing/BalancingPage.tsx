@@ -1,3 +1,5 @@
+'use client';
+
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus, Trash2 } from 'lucide-react';
@@ -7,7 +9,7 @@ import type { AppConfig, DowntimeRecord, LBModel, LBStation } from '../../domain
 import type { Translations } from '../../i18n/translations';
 import { Card, KpiTile, PageHeader } from '../../components/UiPrimitives';
 
-const KIND_COLOR: Record<LBStation['kind'], string> = { VA: '#0f766e', NVA: '#f5a524', NNVA: '#64748b' };
+const KIND_COLOR: Record<LBStation['kind'], string> = { VA: 'var(--color-brand)', NVA: '#f5a524', NNVA: '#64748b' };
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
 export function BalancingPage({
@@ -88,18 +90,18 @@ export function BalancingPage({
       <Card className="p-4">
         <form
           onSubmit={(e) => { e.preventDefault(); void createModel(); }}
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-end gap-3 max-w-2xl"
         >
           <label className="block text-xs font-medium text-[#52525b] dark:text-slate-400 flex-1 min-w-48">
             {b.modelName}
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="YU680 V6"
+              placeholder="MW880 V16"
               className="mt-1 w-full h-11 rounded-xl border border-[#d4d4d8] dark:border-slate-600 bg-white dark:bg-slate-900 px-3 text-sm text-[#18181b] dark:text-slate-100"
             />
           </label>
-          <button type="submit" className="inline-flex items-center gap-1.5 h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-sm font-semibold text-white">
+          <button type="submit" className="inline-flex items-center gap-1.5 h-11 rounded-xl bg-brand hover:bg-brand-hover px-4 text-sm font-semibold text-white">
             <Plus className="w-4 h-4" aria-hidden="true" /> {b.newModel}
           </button>
         </form>
@@ -185,7 +187,7 @@ export function BalancingPage({
                   className="mt-1 w-full h-11 rounded-xl border border-[#d4d4d8] dark:border-slate-600 bg-white dark:bg-slate-900 px-3 text-sm text-[#18181b] dark:text-slate-100"
                 />
               </label>
-              <button type="submit" className="inline-flex items-center gap-1.5 h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-sm font-semibold text-white">
+              <button type="submit" className="inline-flex items-center gap-1.5 h-11 rounded-xl bg-brand hover:bg-brand-hover px-4 text-sm font-semibold text-white">
                 <Plus className="w-4 h-4" aria-hidden="true" /> {b.addStation}
               </button>
               <button
@@ -220,13 +222,13 @@ export function BalancingPage({
                       <tr key={s.id} className="border-b border-[#f4f4f5] dark:border-slate-800 last:border-0">
                         <td className="py-2 pr-3 text-[#a1a1aa] tabular-nums">{i + 1}</td>
                         <td className="py-1.5 pr-3">
-                          <input aria-label={b.stationName} value={s.name} onChange={(e) => patchStation(s.id, { name: e.target.value })} className="w-full min-w-32 h-9 rounded-lg border border-transparent hover:border-[#d4d4d8] focus:border-[#0f766e] px-2 bg-transparent text-[#18181b] dark:text-slate-100" />
+                          <input aria-label={b.stationName} value={s.name} onChange={(e) => patchStation(s.id, { name: e.target.value })} className="w-full min-w-32 h-9 rounded-lg border border-transparent hover:border-[#d4d4d8] focus:border-brand px-2 bg-transparent text-[#18181b] dark:text-slate-100" />
                         </td>
                         <td className="py-1.5 pr-3 text-right">
-                          <input aria-label={b.ctSec} type="number" min={0} value={s.ct} onChange={(e) => patchStation(s.id, { ct: Number(e.target.value) })} className="w-20 h-9 rounded-lg border border-transparent hover:border-[#d4d4d8] focus:border-[#0f766e] px-2 bg-transparent text-right tabular-nums text-[#18181b] dark:text-slate-100" />
+                          <input aria-label={b.ctSec} type="number" min={0} value={s.ct} onChange={(e) => patchStation(s.id, { ct: Number(e.target.value) })} className="w-20 h-9 rounded-lg border border-transparent hover:border-[#d4d4d8] focus:border-brand px-2 bg-transparent text-right tabular-nums text-[#18181b] dark:text-slate-100" />
                         </td>
                         <td className="py-1.5 pr-3 text-right">
-                          <input aria-label={b.workers} type="number" min={0} value={s.workers} onChange={(e) => patchStation(s.id, { workers: Number(e.target.value) })} className="w-16 h-9 rounded-lg border border-transparent hover:border-[#d4d4d8] focus:border-[#0f766e] px-2 bg-transparent text-right tabular-nums text-[#18181b] dark:text-slate-100" />
+                          <input aria-label={b.workers} type="number" min={0} value={s.workers} onChange={(e) => patchStation(s.id, { workers: Number(e.target.value) })} className="w-16 h-9 rounded-lg border border-transparent hover:border-[#d4d4d8] focus:border-brand px-2 bg-transparent text-right tabular-nums text-[#18181b] dark:text-slate-100" />
                         </td>
                         <td className="py-1.5 pr-3">
                           <select aria-label={t.common.status} value={s.kind} onChange={(e) => patchStation(s.id, { kind: e.target.value as LBStation['kind'] })} className="h-9 rounded-lg border border-[#d4d4d8] dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm text-[#18181b] dark:text-slate-100">

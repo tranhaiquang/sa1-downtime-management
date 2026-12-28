@@ -16,7 +16,7 @@ import { computeBalancing, suggestMode } from './balancing';
 import { AC_MACHINES, AC_TYPES, C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getC2bWorkshop, SF_GROUPS, SF_LINES } from './constants';
 import { calcDurationMinutes, parseAndonTag, parseTimeToMinutes } from './duration';
 import { auditRecords } from './validation';
-import { normalizeLineCode, normalizeRecord } from '../../api/_lib/normalize';
+import { normalizeLineCode, normalizeRecord } from '../lib/normalize';
 import type { DowntimeRecord } from './types';
 
 const sample: DowntimeRecord[] = [

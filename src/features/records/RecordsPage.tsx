@@ -1,5 +1,7 @@
+'use client';
+
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react';
 import { DEPTS, FIXED_MODES } from '../../domain/constants';
 import { parseRecordRows } from '../../domain/output';
@@ -22,7 +24,7 @@ export function RecordsPage({
   onAdd: (rec: DowntimeRecord) => Promise<void>;
   onDelete: (rec: DowntimeRecord) => Promise<void>;
 }) {
-  const [params] = useSearchParams();
+  const params = useSearchParams();
   const [tab, setTab] = useState<'all' | 'audit'>(params.get('tab') === 'audit' ? 'audit' : 'all');
   const [deptFilter, setDeptFilter] = useState<string>('ALL');
   const [query, setQuery] = useState<string>('');
@@ -110,7 +112,7 @@ export function RecordsPage({
               <Download className="w-4 h-4" aria-hidden="true" />
               {t.records.exportCsv}
             </button>
-            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#0f766e] bg-white dark:bg-slate-800 hover:bg-[#f0fdfa] dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-medium text-[#115e59] dark:text-[#5eead4] cursor-pointer min-h-8">
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-brand bg-white dark:bg-slate-800 hover:bg-brand-soft dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-medium text-brand-hover dark:text-blue-200 cursor-pointer min-h-8">
               <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
               {t.records.importExcel}
               <input
@@ -140,7 +142,7 @@ export function RecordsPage({
             <button
               type="button"
               onClick={() => setShowAdd((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-3 py-1.5 text-sm font-medium text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1.5 text-sm font-medium text-white"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               {t.records.addRecord}
@@ -236,7 +238,7 @@ export function RecordsPage({
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-3 py-1.5 text-sm font-semibold text-white"
+                className="flex-1 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1.5 text-sm font-semibold text-white"
               >
                 {t.common.save}
               </button>
@@ -253,7 +255,7 @@ export function RecordsPage({
       )}
 
       {/* Tabs + filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="flex gap-1.5" role="tablist">
           <button
             type="button"
@@ -261,7 +263,7 @@ export function RecordsPage({
             aria-selected={tab === 'all'}
             onClick={() => setTab('all')}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-              tab === 'all' ? 'bg-slate-900 dark:bg-[#0f766e] text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              tab === 'all' ? 'bg-brand text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
             }`}
           >
             {t.records.tabAll} ({filtered.length})
@@ -281,7 +283,7 @@ export function RecordsPage({
         </div>
 
         {tab === 'all' && (
-          <div className="flex flex-wrap gap-2">
+          <div className="grid sm:flex gap-2">
             <select
               aria-label={t.quick.chooseDept}
               value={deptFilter}
@@ -294,13 +296,14 @@ export function RecordsPage({
               ))}
             </select>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" aria-hidden="true" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="search"
+                aria-label={t.common.search}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.common.search}
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm w-56"
+                className="pl-8 pr-3 py-1.5 border bg-white text-slate-900 text-sm w-full sm:w-72"
               />
             </div>
           </div>
@@ -341,7 +344,7 @@ export function RecordsPage({
                 {filtered.slice(0, 200).map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/60">
                     <td className="py-2 px-3 tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">{r.d}</td>
-                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{r.dp}</td>
+                    <td className="py-2 px-3 text-slate-600 truncate" title={t.depts[r.dp]}>{t.depts[r.dp]}</td>
                     <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100">{r.l}</td>
                     <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{r.m}</td>
                     <td className="py-2 px-3 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={r.p}>{r.p}</td>

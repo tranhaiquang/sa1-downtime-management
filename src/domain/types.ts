@@ -106,7 +106,7 @@ export interface AuditIssue {
 }
 
 export interface UpsertResult {
-  ok: boolean;
+  ok: true;
   n: number;
   conflicts: string[];
   at: Record<string, string>;

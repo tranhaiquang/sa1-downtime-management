@@ -1,3 +1,5 @@
+'use client';
+
 import { useMemo } from 'react';
 import { BellRing } from 'lucide-react';
 import { calcDurationMinutes, parseAndonTag } from '../../domain/duration';
@@ -47,7 +49,7 @@ export function AndonPage({
     <div className="space-y-4">
       <PageHeader title={t.andon.title} subtitle={t.andon.subtitle} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-sm:[&>div:first-child]:col-span-2">
         <KpiTile label={t.andon.totalCalls} value={andonRows.length} tone="blue" />
         <KpiTile label={t.andon.avgResponse} value={avgResponse} unit={t.common.minutes} tone="amber" />
         <KpiTile label={t.andon.avgRepair} value={avgRepair} unit={t.common.minutes} tone="rose" />
@@ -60,7 +62,7 @@ export function AndonPage({
             <p>{t.andon.empty}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[65dvh]">
             <table className="w-full min-w-[680px] table-fixed text-sm">
               <colgroup>
                 <col className="w-[104px]" />
@@ -72,7 +74,7 @@ export function AndonPage({
                 <col className="w-[92px]" />
                 <col className="w-[92px]" />
               </colgroup>
-              <thead>
+              <thead className="sticky top-0">
                 <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">{t.common.date}</th>
                   <th className="py-2 pr-3">{t.common.line}</th>

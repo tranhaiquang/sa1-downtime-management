@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { todayISO } from '../../domain/duration';
@@ -58,7 +60,7 @@ export function ProjectsPage({
       <PageHeader title={t.projects.title} subtitle={t.projects.subtitle} />
 
       <Card className="p-4">
-        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
           <label className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-2">
             Kaizen Action
             <input
@@ -96,16 +98,9 @@ export function ProjectsPage({
               className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-sm"
             />
           </label>
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-3 py-2 text-sm font-semibold text-white"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            {t.projects.addProject}
-          </button>
-          <div className="flex gap-3 sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
             <select
-              aria-label="Department"
+              aria-label={t.common.department}
               value={dept}
               onChange={(e) => setDept(e.target.value as ViewDept)}
               className="rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
@@ -126,6 +121,10 @@ export function ProjectsPage({
               />
             </label>
           </div>
+          <button type="submit" className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-hover px-3 py-2 text-sm font-semibold text-white">
+            <Plus size={16} aria-hidden="true" />
+            {t.projects.addProject}
+          </button>
         </form>
       </Card>
 
@@ -134,7 +133,7 @@ export function ProjectsPage({
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">{t.projects.gantt}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
             <span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#f5a524] mr-1" aria-hidden="true" />{t.projects.open}
-            <span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#0f766e] mx-1 ml-3" aria-hidden="true" />{t.projects.inProgress}
+            <span className="inline-block w-2.5 h-2.5 rounded-sm bg-brand mx-1 ml-3" aria-hidden="true" />{t.projects.inProgress}
             <span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#18181b] mx-1 ml-3" aria-hidden="true" />{t.projects.done}
           </p>
           {(() => {
@@ -147,7 +146,7 @@ export function ProjectsPage({
             const min = Math.min(...spans.map((x) => x.start));
             const max = Math.max(...spans.map((x) => x.end));
             const total = Math.max(1, max - min);
-            const color = (st: string) => (st === 'done' ? '#18181b' : st === 'in_progress' ? '#0f766e' : '#f5a524');
+            const color = (st: string) => (st === 'done' ? '#18181b' : st === 'in_progress' ? 'var(--color-brand)' : '#f5a524');
             return (
               <div className="space-y-2">
                 {spans.map(({ pr, start, end }) => (

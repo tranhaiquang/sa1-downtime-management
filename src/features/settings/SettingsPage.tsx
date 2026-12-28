@@ -1,27 +1,32 @@
+'use client';
+
 import { useState } from 'react';
-import { Database, Download, RotateCcw } from 'lucide-react';
+import { Database, Download } from 'lucide-react';
 import { todayISO } from '../../domain/duration';
 import type { AppConfig, DowntimeRecord } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
-import type { BackendMode } from '../../services/api';
 import { Card, PageHeader } from '../../components/UiPrimitives';
 
 const LIM_KEYS = ['C2B', 'CS', 'Stitching', 'Stockfitting', 'Assembly', 'Autocut'] as const;
 
 export function SettingsPage({
+  demo,
   config,
   records,
-  mode,
+  dbConfigured,
+  dbConnected,
+  dbError,
   t,
   onSaveConfig,
-  onResetSeed,
 }: {
+  demo: boolean;
   config: AppConfig;
   records: DowntimeRecord[];
-  mode: BackendMode;
+  dbConfigured: boolean;
+  dbConnected: boolean;
+  dbError: string;
   t: Translations;
   onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
-  onResetSeed: () => Promise<void>;
 }) {
   const [dtLim, setDtLim] = useState(config.dtLim);
   const [kwKeyword, setKwKeyword] = useState('');
@@ -50,24 +55,26 @@ export function SettingsPage({
   };
 
   return (
-    <div className="space-y-4 max-w-3xl">
-      <PageHeader title={t.settings.title} subtitle={t.settings.subtitle} />
+    <div className="grid gap-4 lg:grid-cols-2 items-start">
+      <div className="lg:col-span-2">
+        <PageHeader title={t.settings.title} subtitle={t.settings.subtitle} actions={
+          <button type="button" onClick={exportJson} className="inline-flex items-center gap-2 border border-control bg-white hover:bg-brand-soft px-3 py-2 text-sm font-medium">
+            <Download size={16} aria-hidden="true" /> {t.settings.exportJson}
+          </button>
+        } />
+      </div>
 
-      <Card className="p-4 flex items-start gap-3">
-        <Database className={`w-5 h-5 mt-0.5 shrink-0 ${mode === 'offline' ? 'text-amber-600' : 'text-emerald-600'}`} aria-hidden="true" />
+      <Card className="p-4 flex items-start gap-3 lg:col-span-2">
+        <Database className={`w-5 h-5 mt-0.5 shrink-0 ${dbConnected ? 'text-emerald-600' : 'text-amber-600'}`} aria-hidden="true" />
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             {t.settings.backendStatus}:{' '}
-            <span className={mode === 'offline' ? 'text-amber-700' : 'text-emerald-700'}>
-              {mode === 'sheet' ? 'SA2 Google Sheet (Live)' : mode === 'turso' ? t.tursoBadge : t.offlineBadge}
+            <span className={dbConnected ? 'text-emerald-700' : 'text-amber-700'}>
+              {dbConnected ? demo ? t.demoData : t.tursoBadge : dbConfigured ? 'DB error' : 'DB not configured'}
             </span>
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            {mode === 'sheet'
-              ? 'Connected directly to SA2 live Google Apps Script endpoint. Record writes sync to the live Sheet.'
-              : mode === 'turso'
-                ? t.settings.backendTursoDesc
-                : t.settings.backendOfflineDesc}
+            {dbConnected ? demo ? 'SQLite / sa1-demo.db' : t.settings.backendTursoDesc : dbError || 'Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN on the server.'}
           </p>
         </div>
       </Card>
@@ -96,7 +103,7 @@ export function SettingsPage({
         <button
           type="button"
           onClick={handleSaveLimits}
-          className="rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-4 py-2 text-sm font-semibold text-white"
+          className="rounded-lg bg-brand hover:bg-brand-hover px-4 py-2 text-sm font-semibold text-white"
         >
           {t.settings.saveConfig}
         </button>
@@ -117,7 +124,7 @@ export function SettingsPage({
             {t.settings.kwMode}
             <input value={kwMode} onChange={(e) => setKwMode(e.target.value)} className="mt-1 w-24 h-11 rounded-xl border border-[#d4d4d8] dark:border-slate-600 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100" />
           </label>
-          <button type="submit" className="h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-sm font-semibold text-white">{t.settings.kwAdd}</button>
+          <button type="submit" className="h-11 rounded-xl bg-brand hover:bg-brand-hover px-4 text-sm font-semibold text-white">{t.settings.kwAdd}</button>
         </form>
         {kwRules.length > 0 && (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -131,24 +138,6 @@ export function SettingsPage({
         )}
       </Card>
 
-      <Card className="p-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={exportJson}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
-        >
-          <Download className="w-4 h-4" aria-hidden="true" />
-          {t.settings.exportJson}
-        </button>
-        <button
-          type="button"
-          onClick={onResetSeed}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 px-3 py-2 text-sm font-medium text-amber-900 dark:text-amber-200"
-        >
-          <RotateCcw className="w-4 h-4" aria-hidden="true" />
-          {t.settings.resetDemo}
-        </button>
-      </Card>
     </div>
   );
 }

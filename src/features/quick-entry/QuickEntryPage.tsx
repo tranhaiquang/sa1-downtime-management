@@ -1,5 +1,8 @@
+'use client';
+
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Play, RotateCcw, Square } from 'lucide-react';
 import { C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEPTS, FIXED_MODES, MODE_CATEGORIES, MODE_MAP, qLineKey, SF_GROUPS, SF_LINES } from '../../domain/constants';
 import { suggestMode } from '../../domain/balancing';
@@ -22,10 +25,11 @@ export function QuickEntryPage({
   lang: Lang;
   onSave: (rec: DowntimeRecord) => Promise<void>;
 }) {
-  const [params] = useSearchParams();
+  const params = useSearchParams();
   const savedLast = useMemo(() => {
+    if (typeof window === 'undefined') return {};
     try {
-      return JSON.parse(localStorage.getItem(LS_LAST) || '{}') as {
+      return JSON.parse(window.localStorage.getItem(LS_LAST) || '{}') as {
         dp?: Dept;
         l?: string;
         o?: string;
@@ -160,7 +164,7 @@ export function QuickEntryPage({
       <div data-q="head" data-qglass="1" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[#18181b]">
         <div className="flex items-center gap-3 min-w-0">
           <Link
-            to="/"
+            href="/"
             className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-black/[0.06] text-[#18181b] hover:bg-black/[0.1] shrink-0"
             aria-label="Back to dashboard"
           >
@@ -172,11 +176,11 @@ export function QuickEntryPage({
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center justify-center h-8 min-w-[180px] px-3 rounded-full bg-[#f0fdfa] text-[#134e4a] text-xs font-semibold tabular-nums whitespace-nowrap border border-[#99f6e4]">
+          <span className="inline-flex items-center justify-center h-8 min-w-[180px] px-3 rounded-full bg-brand-soft text-brand-hover text-xs font-semibold tabular-nums whitespace-nowrap border border-blue-200">
             {dp} {line} · {todayStats.count} {t.common.events} · {todayStats.totalMin}′
           </span>
           {installEv && (
-            <button type="button" onClick={() => void installEv.prompt()} className="inline-flex items-center h-8 px-3 rounded-full bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => void installEv.prompt()} className="inline-flex items-center h-8 px-3 rounded-full bg-brand hover:bg-brand-hover text-white text-xs font-semibold cursor-pointer">
               {t.quick.install}
             </button>
           )}
@@ -190,7 +194,7 @@ export function QuickEntryPage({
             <button
               type="button"
               onClick={handleStopTap}
-              className="w-full min-h-20 rounded-2xl bg-[#e5484d] hover:bg-[#dc2626] active:scale-[0.99] text-white font-bold text-xl tracking-wide flex items-center justify-center gap-3 shadow-sm cursor-pointer"
+              className="w-full min-h-20 bg-[#b42318] hover:bg-red-900 text-white font-bold text-xl flex items-center justify-center gap-3"
             >
               <Square className="w-6 h-6 fill-current" aria-hidden="true" />
               {t.quick.stepStop}
@@ -346,7 +350,7 @@ export function QuickEntryPage({
                   }}
                   className={`min-h-14 rounded-2xl font-bold text-base border cursor-pointer ${
                     cat === c
-                      ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                      ? 'bg-brand text-white border-brand'
                       : 'bg-white/90 text-[#18181b] border-black/10 hover:bg-white'
                   }`}
                 >
@@ -367,7 +371,7 @@ export function QuickEntryPage({
                   onClick={() => setMode(m.code)}
                   className={`min-h-12 px-3 py-2 rounded-xl border text-left text-sm cursor-pointer ${
                     mode === m.code
-                      ? 'bg-[#f0fdfa] border-[#0f766e] text-[#134e4a] font-semibold'
+                      ? 'bg-brand-soft border-brand text-brand-hover font-semibold'
                       : 'bg-white/90 border-black/10 text-[#18181b] hover:bg-white'
                   }`}
                 >
@@ -438,7 +442,7 @@ export function QuickEntryPage({
 
           <button
             type="submit"
-            className="w-full min-h-14 rounded-2xl bg-[#0f766e] hover:bg-[#115e59] text-white font-semibold text-base cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_20px_-8px_rgba(15,118,110,0.6)]"
+            className="w-full min-h-14 bg-brand hover:bg-brand-hover text-white font-semibold text-base"
           >
             {t.quick.saveEntry}
           </button>

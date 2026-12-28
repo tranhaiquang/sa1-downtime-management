@@ -1,3 +1,5 @@
+'use client';
+
 import { useMemo, useState } from 'react';
 import {
   Bar,
@@ -133,7 +135,7 @@ export function AnalyticsPage({
                 onClick={() => onChangeDept(d)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors min-h-8 ${
                   viewDept === d
-                    ? 'bg-[#0f766e] text-white shadow-xs'
+                    ? 'bg-brand text-white'
                     : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
@@ -164,7 +166,7 @@ export function AnalyticsPage({
             >
               <Download className="w-4 h-4" aria-hidden="true" /> {a.template}
             </button>
-            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] hover:bg-[#115e59] px-3 py-2 text-sm font-semibold text-white cursor-pointer min-h-8">
+            <label className="inline-flex items-center gap-1.5 rounded-lg bg-brand hover:bg-brand-hover px-3 py-2 text-sm font-semibold text-white cursor-pointer min-h-8">
               <Upload className="w-4 h-4" aria-hidden="true" /> {a.chooseFile}
               <input
                 type="file"
@@ -216,7 +218,7 @@ export function AnalyticsPage({
                   </table>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-3">
-                  <button type="button" disabled={!pending.points.length} onClick={() => void saveOutput([...output, ...pending.points])} className="rounded-lg bg-[#0f766e] hover:bg-[#115e59] disabled:opacity-40 px-3 py-2 text-sm font-semibold text-white min-h-8">
+                  <button type="button" disabled={!pending.points.length} onClick={() => void saveOutput([...output, ...pending.points])} className="rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-40 px-3 py-2 text-sm font-semibold text-white min-h-8">
                     {a.append}
                   </button>
                   <button type="button" disabled={!pending.points.length} onClick={() => void saveOutput(pending.points)} className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 disabled:opacity-40 px-3 py-2 text-sm font-medium text-amber-900 dark:text-amber-200 min-h-8">
@@ -328,10 +330,10 @@ export function AnalyticsPage({
           <p className="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">{t.common.noData}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="text-xs tabular-nums border-collapse">
+            <table className="w-full text-xs tabular-nums border-collapse whitespace-nowrap">
               <thead>
                 <tr>
-                  <th className="py-1.5 pr-2 text-left text-slate-500 dark:text-slate-400">{t.common.line}</th>
+                  <th className="sticky left-0 px-2 text-left">{t.common.line}</th>
                   {heatmap.dates.map((d) => (
                     <th key={d} className="py-1.5 px-1 text-slate-500 dark:text-slate-400 font-medium">{d.slice(5)}</th>
                   ))}
@@ -341,7 +343,7 @@ export function AnalyticsPage({
               <tbody>
                 {heatmap.lineTotals.map(({ line, pct, minutes }) => (
                   <tr key={line}>
-                    <td className="py-1 pr-2 font-semibold text-slate-900 dark:text-slate-100">{line}</td>
+                    <th scope="row" className="sticky left-0 py-1 px-2 text-left font-semibold text-slate-900 bg-slate-50">{line}</th>
                     {heatmap.dates.map((d) => {
                       const v = heatmap.cells.get(`${line}|${d}`) ?? null;
                       const m = heatmap.minutes.get(`${line}|${d}`) ?? 0;
@@ -349,7 +351,7 @@ export function AnalyticsPage({
                         <td key={d} className="p-0.5">
                           <span
                             title={v === null ? '—' : `${m} ${t.common.minutes} · ${v}%`}
-                            className="block w-12 rounded px-1 py-1.5 text-center text-slate-800"
+                            className="block min-w-12 rounded px-1 py-1.5 text-center text-slate-800"
                             style={{ backgroundColor: heatColor(v) }}
                           >
                             {v === null ? '—' : `${v}%`}

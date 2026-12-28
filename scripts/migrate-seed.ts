@@ -6,7 +6,7 @@ import {
   buildUpsertRecordStatements,
   normalizeRecord,
   type RawRecord,
-} from '../api/_lib/normalize.js';
+} from '../src/lib/normalize.js';
 
 const url = process.env.TURSO_DATABASE_URL;
 if (!url) {

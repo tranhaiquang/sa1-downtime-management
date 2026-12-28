@@ -5,6 +5,7 @@ export interface Translations {
   plantTag: string;
   offlineBadge: string;
   tursoBadge: string;
+  demoData: string;
   syncing: string;
   themeToDark: string;
   themeToLight: string;
@@ -97,7 +98,7 @@ export interface Translations {
     secMach: string;
     kTotal: string; kStops: string; kMm: string; kWline: string; kWday: string; kRate: string;
     trDay: string; trWeek: string; trMonth: string; limGo: string; selPeriod: string;
-    fFrom: string; fTo: string; fReset: string;
+    fFrom: string; fTo: string; fReset: string; filters: string;
     pYday: string; p3: string; p7: string; p30: string; pMonth: string;
     zoneLine: string; zoneLineSub: string; zoneAc: string; zoneAcSub: string;
     trendSubExact: string; machinesHint: string; acrossDays: string; avgPerStop: string;
@@ -242,6 +243,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     plantTag: 'SA1',
     offlineBadge: 'Offline · Seed',
     tursoBadge: 'Turso Live',
+    demoData: 'Dữ liệu mẫu',
     syncing: 'Đang đồng bộ...',
     themeToDark: 'Chuyển sang chế độ tối',
     themeToLight: 'Chuyển sang chế độ sáng',
@@ -266,8 +268,8 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       All: 'Tất cả (trừ AC)',
       CS: 'CS',
       Stitching: 'May (STT)',
-      Stockfitting: 'Gá đế (STF)',
-      Assembly: 'Gò (ASS)',
+      Stockfitting: 'Dán Đế (STF)',
+      Assembly: 'Ráp (ASS)',
       Autocut: 'Autocut',
     },
     common: {
@@ -346,6 +348,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       fFrom: 'Từ ngày',
       fTo: 'Đến ngày',
       fReset: 'Xoá lọc',
+      filters: 'Bộ lọc',
       pYday: 'Hôm qua',
       p3: '3 ngày',
       p7: '7 ngày',
@@ -531,6 +534,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     plantTag: 'SA1',
     offlineBadge: 'Offline · Seed',
     tursoBadge: 'Turso Live',
+    demoData: 'Demo data',
     syncing: 'Syncing...',
     themeToDark: 'Switch to dark mode',
     themeToLight: 'Switch to light mode',
@@ -635,6 +639,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       fFrom: 'From',
       fTo: 'To',
       fReset: 'Clear filters',
+      filters: 'Filters',
       pYday: 'Yesterday',
       p3: '3 days',
       p7: '7 days',
@@ -820,6 +825,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     plantTag: 'SA1',
     offlineBadge: '오프라인 · Seed',
     tursoBadge: 'Turso 실시간',
+    demoData: '샘플 데이터',
     syncing: '동기화 중...',
     themeToDark: '다크 모드로 전환',
     themeToLight: '라이트 모드로 전환',
@@ -924,6 +930,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       fFrom: '시작일',
       fTo: '종료일',
       fReset: '필터 초기화',
+      filters: '필터',
       pYday: '어제',
       p3: '3일',
       p7: '7일',

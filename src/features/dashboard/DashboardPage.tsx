@@ -1,3 +1,5 @@
+'use client';
+
 import { useMemo, useState } from 'react';
 import {
   Bar,
@@ -13,7 +15,7 @@ import {
   YAxis,
 } from 'recharts';
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, TrendingUp } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import {
   computeAutocutStats,
   computeC2bDays,
@@ -34,32 +36,14 @@ import { Card, SkeletonBlock } from '../../components/UiPrimitives';
 const DEPT_COLOR: Record<ViewDept, string> = {
   All: '#18181b',
   C2B: '#334155',
-  CS: '#0f766e',
+  CS: 'var(--color-brand)',
   Stitching: '#35b6ee',
   Assembly: '#f5a524',
   Stockfitting: '#ec6f8e',
-  Autocut: '#0e7490',
-};
-const DEPT_SOFT: Record<ViewDept, string> = {
-  All: '#e4e4e7',
-  C2B: '#e4e4e7',
-  CS: '#f0fdfa',
-  Stitching: '#e2f4fd',
-  Assembly: '#fef3dc',
-  Stockfitting: '#fde7ed',
-  Autocut: '#ecfeff',
-};
-const DEPT_INI: Record<ViewDept, string> = {
-  All: 'ALL',
-  C2B: 'C2B',
-  CS: 'CS',
-  Stitching: 'ST',
-  Assembly: 'AS',
-  Stockfitting: 'SF',
-  Autocut: 'AC',
+  Autocut: '#315d99',
 };
 const CAT_COLOR: Record<string, string> = {
-  T: '#0f766e',
+  T: 'var(--color-brand)',
   Q: '#35b6ee',
   M: '#f5a524',
   C: '#ec6f8e',
@@ -108,6 +92,7 @@ export function DashboardPage({
   const [modelFilter, setModelFilter] = useState<string>('');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const activeRecords = useMemo(() => records.filter((r) => !r.deletedAt), [records]);
 
@@ -271,10 +256,6 @@ export function DashboardPage({
     return Math.min(100, (kpi.unplannedMin / denom) * 100);
   }, [filtered, kpi.unplannedMin, config.shifts]);
 
-  const ringColor = viewDept === 'All' ? '#0f766e' : DEPT_COLOR[viewDept];
-  const ringDeg = Math.min(360, dtRatePct * 3.6 * 5);
-  const ringBg = `conic-gradient(${ringColor} 0deg ${ringDeg}deg, #e4e4e7 ${ringDeg}deg 360deg)`;
-
   const catCells = useMemo(() => {
     const totals: Record<string, { min: number; stops: number }> = {
       T: { min: 0, stops: 0 },
@@ -404,225 +385,49 @@ export function DashboardPage({
     );
   }
 
-  const isLineZone = viewDept !== 'Autocut';
-
-  const deptBtnStyle = (d: ViewDept) => {
-    const active = viewDept === d;
-    return {
-      borderColor: active ? DEPT_COLOR[d] : '#e4e4e7',
-      backgroundColor: active ? DEPT_SOFT[d] : '#ffffff',
-      color: active ? '#18181b' : '#3f3f46',
-      boxShadow: active ? `0 4px 14px -4px ${DEPT_COLOR[d]}55` : 'none',
-    };
-  };
-
   return (
-    <div className="flex flex-wrap xl:flex-nowrap gap-5 items-start">
-      {/* Main Left Column */}
-      <div className="flex-1 min-w-0 flex flex-col gap-5 w-full">
-        {/* Title + SA2 Zone Selector (stacked vertically like reference) */}
-        <div className="flex flex-col gap-3 px-1 pt-1">
-          <div className="flex flex-col min-w-0 gap-0.5">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-[28px] font-semibold leading-tight text-[#18181b]">
-                {t.nav.dashboard} · {t.depts[viewDept]}
-              </h1>
-              <span
-                title="SA2 Downtime Management"
-                className="inline-flex items-center h-6 px-2.5 rounded-full bg-white/75 text-[#52525b] text-xs font-semibold border border-black/[0.06] shrink-0"
-              >
-                v1.46.0
-              </span>
-            </div>
-            <span className="text-[13px] text-[#52525b] tabular-nums truncate whitespace-nowrap" title={periodText}>
-              {periodText}
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-3 items-start max-w-full">
-            {/* Zone Line box */}
-            <div
-              className="flex flex-col gap-2 px-3 pt-2 pb-3 rounded-[20px] border-2 transition-colors max-w-full"
-              style={{
-                borderColor: isLineZone ? '#0f766e' : 'rgba(24,24,27,0.1)',
-                backgroundColor: isLineZone ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.45)',
-              }}
-            >
-              <span className="text-xs text-[#52525b]">
-                <b className="font-semibold text-[#18181b]">{t.dashboard.zoneLine}</b> · {t.dashboard.zoneLineSub}
-              </span>
-              <div className="flex gap-2 flex-wrap items-center">
-                {(['CS'] as ViewDept[]).map((d) => (
-                  <div
-                    key={d}
-                    className="flex items-center p-1 rounded-2xl border-2 bg-[#f0fdfa]/90"
-                    style={{ borderColor: viewDept === d ? DEPT_COLOR[d] : 'transparent' }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => selectDept(d)}
-                      style={deptBtnStyle(d)}
-                      className="h-10 pl-1.5 pr-3.5 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
-                    >
-                      <span
-                        className="min-w-[30px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
-                        style={{ backgroundColor: DEPT_COLOR[d] }}
-                      >
-                        {DEPT_INI[d]}
-                      </span>
-                      {t.depts[d]}
-                    </button>
-                  </div>
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1>{t.nav.dashboard} / {t.depts[viewDept]}</h1>
+        <span className="text-sm text-slate-600 tabular-nums">{periodText}</span>
+      </div>
+      <button type="button" aria-expanded={filtersOpen} aria-controls="dashboard-filters"
+        className="flex md:hidden items-center justify-between bg-white px-3 border border-control text-sm font-semibold text-brand"
+        onClick={() => setFiltersOpen(!filtersOpen)}>
+        {t.dashboard.filters}
+        <span className="ml-auto mr-2 truncate">{[modelFilter, ...selectedLines].filter(Boolean).join(', ')}</span>
+        {filtersOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+      </button>
+      <div id="dashboard-filters" data-smoke="1" className={filtersOpen ? '' : 'hidden md:block'}>
+          <div className="flex items-center flex-wrap justify-between">
+            <div className="zone production" role="group" aria-label={t.dashboard.zoneLine}>
+              <strong>{t.dashboard.zoneLine}</strong>
+              <button type="button" aria-pressed={viewDept === 'CS'} onClick={() => selectDept('CS')}>
+                {t.depts.CS}
+              </button>
+              <div role="group" aria-label={t.depts.C2B} data-active={isC2bGroup}>
+                {(['C2B', 'Stitching', 'Assembly'] as const).map(d => (
+                  <button key={d} type="button" aria-pressed={viewDept === d} onClick={() => selectDept(d)}>
+                    {t.depts[d]}
+                  </button>
                 ))}
-
-                {/* C2B tree container */}
-                <div
-                  className="flex items-center flex-wrap p-1 rounded-2xl border-2 bg-[#eef0fa]/90"
-                  style={{ borderColor: isC2bGroup ? '#334155' : 'transparent' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => selectDept('C2B')}
-                    style={deptBtnStyle('C2B')}
-                    className="h-10 pl-1.5 pr-3.5 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <span
-                      className="min-w-[30px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
-                      style={{ backgroundColor: DEPT_COLOR.C2B }}
-                    >
-                      C2B
-                    </span>
-                    C2B
+              </div>
+              <div role="group" aria-label={t.depts.Stockfitting} data-active={viewDept === 'Stockfitting'}>
+                <button type="button" aria-pressed={viewDept === 'Stockfitting'} onClick={() => selectDept('Stockfitting')}>
+                  {t.depts.Stockfitting}
+                </button>
+                {(['dan', 'son'] as const).map(group => (
+                  <button key={group} type="button" aria-pressed={viewDept === 'Stockfitting' && selectedSfGroup === group}
+                    onClick={() => { selectDept('Stockfitting'); setSelectedSfGroup(group); }}>
+                    {group === 'dan' ? t.dashboard.sfDan : t.dashboard.sfSon}
                   </button>
-                  <svg
-                    width="24"
-                    height="32"
-                    viewBox="0 0 34 36"
-                    fill="none"
-                    stroke="#334155"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="shrink-0 hidden sm:block"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 18h14" />
-                    <path d="M16 8v20" />
-                    <path d="M16 8h12" />
-                    <path d="M16 28h12" />
-                  </svg>
-                  <div className="flex gap-1.5 flex-wrap items-center">
-                    {(['Stitching', 'Assembly'] as ViewDept[]).map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => selectDept(d)}
-                        style={deptBtnStyle(d)}
-                        className="h-10 pl-1.5 pr-3 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span
-                          className="min-w-[26px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
-                          style={{ backgroundColor: DEPT_COLOR[d] }}
-                        >
-                          {DEPT_INI[d]}
-                        </span>
-                        {t.depts[d]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* SF (Stockfitting) standalone parent tree: Dán (E1-E22) & Sơn (Paint1-Paint6) */}
-                <div
-                  className="flex items-center flex-wrap p-1 rounded-2xl border-2 bg-[#fdf2f4]/90"
-                  style={{ borderColor: viewDept === 'Stockfitting' ? DEPT_COLOR.Stockfitting : 'transparent' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => selectDept('Stockfitting')}
-                    style={deptBtnStyle('Stockfitting')}
-                    className="h-10 pl-1.5 pr-3.5 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <span
-                      className="min-w-[28px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
-                      style={{ backgroundColor: DEPT_COLOR.Stockfitting }}
-                    >
-                      {DEPT_INI.Stockfitting}
-                    </span>
-                    {t.depts.Stockfitting}
-                  </button>
-                  <svg
-                    width="24"
-                    height="32"
-                    viewBox="0 0 34 36"
-                    fill="none"
-                    stroke={DEPT_COLOR.Stockfitting}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="shrink-0 hidden sm:block"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 18h14" />
-                    <path d="M16 8v20" />
-                    <path d="M16 8h12" />
-                    <path d="M16 28h12" />
-                  </svg>
-                  <div className="flex gap-1.5 flex-wrap items-center">
-                    {([
-                      { key: 'dan' as const, label: t.dashboard.sfDan, ini: 'DN', color: '#7c3aed' },
-                      { key: 'son' as const, label: t.dashboard.sfSon, ini: 'SN', color: '#ea580c' },
-                    ]).map((g) => {
-                      const active = viewDept === 'Stockfitting' && selectedSfGroup === g.key;
-                      return (
-                        <button
-                          key={g.key}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            onChangeDept('Stockfitting');
-                            resetLineFilters();
-                            setSelectedSfGroup(g.key);
-                            setSelectedMode(null);
-                          }}
-                          className={`h-10 pl-1.5 pr-3 rounded-xl border-2 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
-                            active
-                              ? 'border-[#ec6f8e] bg-[#fde7ed] text-[#18181b] shadow-[0_4px_14px_-4px_#ec6f8e55]'
-                              : 'border-[#e4e4e7] bg-white text-[#3f3f46] hover:border-[#ec6f8e]/60'
-                          }`}
-                        >
-                          <span
-                            className="min-w-[30px] h-7 px-1 rounded-lg flex items-center justify-center text-[11px] font-semibold text-white"
-                            style={{ backgroundColor: g.color }}
-                          >
-                            {g.ini}
-                          </span>
-                          {g.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
-
-            {/* Zone Autocut box with selectable machine images */}
-            <div
-              className="flex flex-col gap-2 px-3 pt-2 pb-3 rounded-[20px] border-2 text-left transition-colors max-w-full"
-              style={{
-                borderColor: viewDept === 'Autocut' ? '#0e7490' : 'rgba(24,24,27,0.1)',
-                backgroundColor: viewDept === 'Autocut' ? '#ecfeff' : 'rgba(255,255,255,0.55)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => selectDept('Autocut')}
-                className="text-xs text-[#52525b] text-left cursor-pointer hover:text-[#18181b] tabular-nums"
-              >
-                <b className="font-semibold text-[#18181b]">{t.dashboard.zoneAc}</b> ·{' '}
-                {t.dashboard.zoneAcSub.replace('{n}', String(AC_MACHINES.length))}
+            <div className="zone" role="group" aria-label={t.dashboard.zoneAc}>
+              <button type="button" aria-pressed={viewDept === 'Autocut'} onClick={() => selectDept('Autocut')}>
+                {t.dashboard.zoneAc}
               </button>
-              <div className="flex gap-2 items-center flex-wrap">
                 {AC_TYPES.map((k) => {
                   const active = viewDept === 'Autocut' && selectedAcType === k;
                   const count = AC_MACHINES.filter((m) => m.toUpperCase().startsWith(`${k}-`)).length;
@@ -638,29 +443,16 @@ export function DashboardPage({
                         setSelectedAcType(k);
                         setSelectedMode(null);
                       }}
-                      className={`inline-flex items-center gap-1.5 h-10 px-2.5 rounded-xl border-2 cursor-pointer transition-all ${
-                        active
-                          ? 'bg-white border-[#0e7490] shadow-[0_4px_14px_-4px_rgba(14,116,144,0.4)]'
-                          : 'bg-white/90 border-black/[0.06] hover:border-[#0e7490]/60 hover:bg-white'
-                      }`}
                     >
-                      <span data-ac={k} className="w-8 h-8 inline-block shrink-0" aria-hidden="true" />
-                      <span className={`text-xs font-semibold ${active ? 'text-[#0e7490]' : 'text-[#18181b]'}`}>
-                        {k}
-                      </span>
-                      <span className="text-xs text-[#71717a] tabular-nums">{count}</span>
+                      <span data-ac={k} className="size-6 shrink-0" aria-hidden="true" />
+                      {k} ({count})
                     </button>
                   );
                 })}
-              </div>
             </div>
           </div>
-        </div>
-
-        {/* Dark Smoked Glass Sticky Filter Bar */}
-        <div data-smoke="1" className="flex flex-col text-white">
-          <div className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-            <div className="flex gap-0.5 p-1 rounded-xl bg-white/10" role="group" aria-label="Date presets">
+          <div className="flex flex-wrap items-center border-t">
+            <div className="flex gap-1" role="group" aria-label="Date presets">
               {([
                 ['7', '7d'],
                 ['14', '14d'],
@@ -671,9 +463,7 @@ export function DashboardPage({
                   key={k}
                   type="button"
                   onClick={() => setDatePreset(k)}
-                  className={`h-8 px-3 rounded-[9px] text-xs font-semibold cursor-pointer ${
-                    datePreset === k ? 'bg-white text-[#18181b]' : 'bg-transparent text-zinc-200 hover:text-white'
-                  }`}
+                  aria-pressed={datePreset === k}
                 >
                   {label}
                 </button>
@@ -684,6 +474,7 @@ export function DashboardPage({
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold text-zinc-300">Model</span>
                 <select
+                  aria-label="Model"
                   value={modelFilter}
                   onChange={(e) => setModelFilter(e.target.value)}
                   className="h-8 w-[160px] px-2.5 rounded-[9px] border border-white/20 bg-white text-[#18181b] text-xs font-medium"
@@ -707,7 +498,7 @@ export function DashboardPage({
                 setModelFilter('');
                 resetLineFilters();
               }}
-              className={`ml-auto h-8 px-3 rounded-[10px] bg-[#f0fdfa] text-[#0f766e] text-xs font-semibold cursor-pointer hover:bg-[#ccfbf1] shrink-0 whitespace-nowrap ${
+              className={`ml-auto h-8 px-3 rounded-[10px] bg-brand-soft text-brand text-xs font-semibold cursor-pointer hover:bg-blue-100 shrink-0 whitespace-nowrap ${
                 hasActiveFilter ? '' : 'invisible pointer-events-none'
               }`}
             >
@@ -734,7 +525,7 @@ export function DashboardPage({
                       onClick={() => toggleWorkshop(ws)}
                       className={`h-8 px-3.5 rounded-[10px] border text-xs font-semibold cursor-pointer tabular-nums ${
                         active
-                          ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
                       }`}
                     >
@@ -760,7 +551,7 @@ export function DashboardPage({
                       onClick={() => toggleSfGroup(g.key)}
                       className={`h-8 px-3.5 rounded-[10px] border text-xs font-semibold cursor-pointer tabular-nums ${
                         active
-                          ? 'border-[#f9a8d4] bg-[#be185d] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
                       }`}
                     >
@@ -781,7 +572,7 @@ export function DashboardPage({
                 }}
                 className={`h-8 px-3.5 rounded-[10px] border text-xs font-semibold cursor-pointer tabular-nums shrink-0 ${
                   csExpanded
-                    ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                    ? 'border-brand bg-brand text-white'
                     : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
                 }`}
               >
@@ -801,7 +592,7 @@ export function DashboardPage({
                       onClick={() => toggleAcType(g.key)}
                       className={`h-8 px-3 rounded-[10px] border text-xs font-semibold cursor-pointer tabular-nums ${
                         active
-                          ? 'border-[#5eead4] bg-[#0e7490] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
                       }`}
                     >
@@ -824,7 +615,7 @@ export function DashboardPage({
                       onClick={() => toggleAllZone(zone)}
                       className={`h-8 px-3.5 rounded-[10px] border text-xs font-semibold cursor-pointer ${
                         active
-                          ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
                       }`}
                     >
@@ -846,7 +637,7 @@ export function DashboardPage({
                           onClick={() => toggleWorkshop(ws)}
                           className={`h-8 px-3 rounded-[10px] border text-xs font-semibold cursor-pointer tabular-nums ${
                             active
-                              ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                              ? 'border-brand bg-brand text-white'
                               : 'border-white/20 bg-white/10 text-zinc-200 hover:bg-white/20'
                           }`}
                         >
@@ -875,10 +666,11 @@ export function DashboardPage({
                     <button
                       key={line}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLine(line)}
                       className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
                         active
-                          ? 'border-[#f9a8d4] bg-[#be185d] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
@@ -898,10 +690,11 @@ export function DashboardPage({
                     <button
                       key={line}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLine(line)}
                       className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
                         active
-                          ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
@@ -920,10 +713,11 @@ export function DashboardPage({
                     <button
                       key={line}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLine(line)}
                       className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
                         active
-                          ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
@@ -942,10 +736,11 @@ export function DashboardPage({
                     <button
                       key={m}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLine(m)}
                       className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
                         active
-                          ? 'border-[#5eead4] bg-[#0e7490] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
@@ -964,10 +759,11 @@ export function DashboardPage({
                     <button
                       key={line}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLine(line)}
                       className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
                         active
-                          ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
@@ -986,10 +782,11 @@ export function DashboardPage({
                     <button
                       key={line}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleLine(line)}
                       className={`h-8 min-w-[42px] px-2.5 rounded-[10px] border text-xs font-semibold tabular-nums text-center cursor-pointer ${
                         active
-                          ? 'border-[#5eead4] bg-[#0f766e] text-white'
+                          ? 'border-brand bg-brand text-white'
                           : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
                       }`}
                     >
@@ -1002,6 +799,21 @@ export function DashboardPage({
           </div>
         </div>
 
+      <dl data-glass-card="1" className="grid grid-cols-2 md:grid-cols-4 divide-x divide-border py-3">
+        {[
+          [t.dashboard.unplannedDt, kpi.unplannedMin.toLocaleString(), t.common.minutes],
+          [t.dashboard.plannedDt, kpi.plannedMin.toLocaleString(), t.common.minutes],
+          [t.dashboard.kStops, kpi.eventCount.toLocaleString()],
+          [t.dashboard.kRate, `${dtRatePct.toFixed(1)}%`],
+        ].map(([label, value, unit]) => (
+          <div key={label} className="px-3 sm:px-5 py-1">
+            <dt className="text-[13px] font-medium text-slate-600">{label}</dt>
+            <dd className="text-2xl md:text-[30px] font-bold text-ink tabular-nums">{value} <span className="text-xs font-medium text-slate-600">{unit}</span></dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="min-w-0 flex flex-col gap-4">
         {/* All (excl. AC) -> CS & C2B breakdown */}
         {viewDept === 'All' && (
           <Card className="p-5">
@@ -1014,7 +826,7 @@ export function DashboardPage({
                   key={z.key}
                   type="button"
                   onClick={() => selectDept(z.dept)}
-                  className="flex items-center justify-between p-4 rounded-2xl border border-black/[0.06] bg-white/70 hover:bg-white hover:border-[#0f766e] text-left cursor-pointer"
+                  className="flex items-center justify-between p-4 rounded-2xl border border-black/[0.06] bg-white/70 hover:bg-white hover:border-brand text-left cursor-pointer"
                 >
                   <div className="min-w-0 flex-1 pr-2">
                     <p className="text-sm font-semibold text-[#18181b] truncate">{z.label}</p>
@@ -1061,7 +873,7 @@ export function DashboardPage({
                     onChangeDept(part.dept);
                     setSelectedMode(null);
                   }}
-                  className="flex items-center justify-between gap-2 p-3.5 rounded-2xl border border-black/[0.06] bg-white/70 hover:bg-white hover:border-[#0f766e] text-left cursor-pointer"
+                  className="flex items-center justify-between gap-2 p-3.5 rounded-2xl border border-black/[0.06] bg-white/70 hover:bg-white hover:border-brand text-left cursor-pointer"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-[#18181b] truncate">
@@ -1089,8 +901,8 @@ export function DashboardPage({
                   onClick={() => toggleWorkshop(ws.key)}
                   className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border text-left cursor-pointer ${
                     ws.active
-                      ? 'border-[#0f766e] bg-[#f0fdfa]'
-                      : 'border-black/[0.06] bg-white/70 hover:bg-white hover:border-[#0f766e]'
+                      ? 'border-brand bg-brand-soft'
+                      : 'border-black/[0.06] bg-white/70 hover:bg-white hover:border-brand'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -1125,8 +937,8 @@ export function DashboardPage({
                   onClick={() => toggleSfGroup(g.key)}
                   className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border text-left cursor-pointer ${
                     g.active
-                      ? 'border-[#ec6f8e] bg-[#fde7ed]'
-                      : 'border-black/[0.06] bg-white/70 hover:bg-white hover:border-[#ec6f8e]'
+                      ? 'border-brand bg-brand-soft'
+                      : 'border-black/[0.06] bg-white/70 hover:bg-white hover:border-brand'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -1153,7 +965,7 @@ export function DashboardPage({
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="text-base font-semibold text-[#18181b]">{t.autocut.title}</h2>
               <Link
-                to="/autocut"
+                href="/autocut"
                 className="inline-flex items-center h-8 px-3 rounded-xl bg-[#18181b] text-white text-xs font-semibold no-underline hover:bg-[#27272a]"
               >
                 {t.nav.autocut}
@@ -1176,7 +988,7 @@ export function DashboardPage({
         )}
 
         {/* Trend Chart */}
-        <Card className="p-5" id="sec-trend">
+        <Card className="p-5 order-first" id="sec-trend">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 pb-3 border-b border-black/[0.06]">
             <div>
               <h2 className="text-lg font-semibold text-[#18181b]">{t.dashboard.trendTitle}</h2>
@@ -1184,7 +996,7 @@ export function DashboardPage({
             </div>
             <div className="flex items-center gap-3 text-xs text-[#52525b] tabular-nums flex-wrap">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#0f766e]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-brand" aria-hidden="true" />
                 {t.dashboard.unplannedTag}
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -1218,10 +1030,10 @@ export function DashboardPage({
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="unplannedMin" stackId="a" name={t.dashboard.unplannedTag} fill="#0f766e" />
-                  <Bar dataKey="plannedMin" stackId="a" name={t.dashboard.plannedTag} fill="#f5a524" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="unplannedMin" stackId="a" name={t.dashboard.unplannedTag} fill="var(--color-brand)" isAnimationActive={false} />
+                  <Bar dataKey="plannedMin" stackId="a" name={t.dashboard.plannedTag} fill="#f5a524" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                   <ReferenceLine y={targetDt} stroke="#e11d48" strokeDasharray="4 4" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="ucl" name={t.dashboard.uclLabel} stroke="#334155" strokeWidth={1.5} strokeDasharray="6 3" dot={false} />
+                  <Line type="monotone" dataKey="ucl" name={t.dashboard.uclLabel} stroke="#334155" strokeWidth={1.5} strokeDasharray="6 3" dot={false} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -1260,7 +1072,7 @@ export function DashboardPage({
                       {pareto.slice(0, 12).map((item) => (
                         <Cell
                           key={item.code}
-                          fill={activePareto?.code === item.code ? '#0f766e' : '#94a3b8'}
+                          fill={activePareto?.code === item.code ? 'var(--color-brand)' : '#94a3b8'}
                         />
                       ))}
                     </Bar>
@@ -1361,12 +1173,12 @@ export function DashboardPage({
       {/* SA2 Right Sticky Sidebar */}
       <aside
         data-glass-card="1"
-        className="w-full xl:w-[315px] xl:flex-[0_0_315px] xl:sticky xl:top-[84px] xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto p-5 flex flex-col gap-5"
+        className="w-full p-4 flex flex-col gap-5"
       >
         {/* Alerts Card */}
-        <div className="p-3.5 rounded-2xl bg-[#f0fdf4] border border-[#bbf7d0] flex flex-col gap-2">
+        <div className={`p-3 rounded-xl border flex flex-col gap-1 ${totalAlerts ? 'bg-orange-50 border-orange-200 text-orange-950' : 'bg-teal-50 border-teal-200 text-teal-900'}`}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[#14532d]">
+            <span className="text-sm font-semibold">
               {lang === 'vi' ? 'Cảnh báo' : lang === 'ko' ? '알림' : 'Alerts'}
             </span>
             <span
@@ -1380,7 +1192,8 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => setAlertsOpen((v) => !v)}
-            className="w-full flex items-center justify-between text-xs font-semibold text-[#15803d] hover:text-[#14532d] cursor-pointer"
+            aria-expanded={alertsOpen}
+            className="w-full flex items-center justify-between text-xs font-semibold hover:underline"
           >
             <span>{totalAlerts > 0 ? t.dashboard.actionCardTitle : t.dashboard.noOverdue}</span>
             {alertsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1389,7 +1202,7 @@ export function DashboardPage({
           {alertsOpen && (
             <div className="flex flex-col gap-2 pt-1 text-xs">
               <Link
-                to="/projects"
+                href="/projects"
                 className="flex items-center justify-between p-2 rounded-xl bg-white/80 text-[#18181b] no-underline hover:bg-white"
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -1403,7 +1216,7 @@ export function DashboardPage({
                 <b className="tabular-nums shrink-0 min-w-[32px] text-right">{overdueCount}</b>
               </Link>
               <Link
-                to="/records?tab=audit"
+                href="/records?tab=audit"
                 className="flex items-center justify-between p-2 rounded-xl bg-white/80 text-[#18181b] no-underline hover:bg-white"
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -1421,42 +1234,6 @@ export function DashboardPage({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Conic-gradient DT Rate Donut Ring */}
-        <div className="flex flex-col gap-4">
-          <span className="text-base font-semibold text-[#18181b]">{t.dashboard.kRate}</span>
-          <div className="flex justify-center py-1">
-            <div
-              className="w-[184px] h-[184px] rounded-full flex items-center justify-center shadow-[0_14px_34px_rgba(15,118,110,0.16)]"
-              style={{ background: ringBg }}
-            >
-              <div className="w-[150px] h-[150px] rounded-full bg-white shadow-[inset_0_0_0_12px_#f4f4f5] flex flex-col items-center justify-center gap-0.5">
-                <span className="text-[32px] font-semibold leading-none tabular-nums text-[#18181b] min-w-[4ch] text-center">
-                  {dtRatePct.toFixed(1)}%
-                </span>
-                <span className="text-[11px] text-[#71717a]">downtime</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-black/[0.04] rounded-[14px] px-3.5 py-2.5 flex flex-col gap-0.5">
-              <span className="text-[11px] font-medium text-[#71717a]">{t.dashboard.totalDt}</span>
-              <span className="text-base font-semibold tabular-nums text-[#18181b]">
-                {kpi.unplannedMin.toLocaleString()}′
-              </span>
-            </div>
-            <div className="bg-black/[0.04] rounded-[14px] px-3.5 py-2.5 flex flex-col gap-0.5">
-              <span className="text-[11px] font-medium text-[#71717a]">{t.dashboard.kStops}</span>
-              <span className="text-base font-semibold tabular-nums text-[#18181b]">
-                {kpi.eventCount.toLocaleString()}
-              </span>
-            </div>
-          </div>
-          <span className="text-[11px] text-[#71717a] text-center tabular-nums">
-            {t.dashboard.targetLabel}: {targetDt} {t.common.minutes}/d · {t.dashboard.plannedDt}: {kpi.plannedMin.toLocaleString()}′
-          </span>
         </div>
 
         {/* Category breakdown bars */}
@@ -1517,6 +1294,7 @@ export function DashboardPage({
           ))}
         </div>
       </aside>
+      </div>
     </div>
   );
 }
