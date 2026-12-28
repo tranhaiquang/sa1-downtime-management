@@ -1,14 +1,21 @@
-const CACHE = 'sa1-dt-v1';
-self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
+const CACHE = 'sa1-dt-static-v2';
+self.addEventListener('install', (e) => e.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', (e) => {
+  e.waitUntil(Promise.all([caches.delete('sa1-dt-v1'), self.clients.claim()]));
+});
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
-  e.respondWith(
-    fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-      return res;
-    }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('/index.html')))
-  );
+  // HTML and React Server Component responses contain current production data.
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin ||
+      !url.pathname.startsWith('/_next/static/')) return;
+  const response = fetch(e.request);
+  e.waitUntil(response.then(async (res) => {
+    if (!res.ok || !res.headers.get('cache-control')?.includes('immutable')) return;
+    const copy = res.clone();
+    const cache = await caches.open(CACHE);
+    await cache.put(e.request, copy);
+  }).catch(() => {}));
+  e.respondWith(response.catch(async () =>
+    (await caches.match(e.request, { cacheName: CACHE })) || Response.error()
+  ));
 });
