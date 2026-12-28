@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/domain/*.test.ts",
+    "migrate:schema": "tsx scripts/migrate-schema.ts",
     "migrate:seed": "tsx scripts/migrate-seed.ts",
     "migrate:sheet": "tsx scripts/migrate-sheet.ts"
   },

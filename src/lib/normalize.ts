@@ -175,24 +175,25 @@ export function normalizeRecord(r: RawRecord, fallbackId: string, defaultUser: s
   };
 }
 
-export function buildDimensionSeedStatements() {
+export function buildDimensionSeedStatements(mode: 'ignore' | 'update' = 'update') {
+  const onConflict = (updates: string) => mode === 'ignore' ? 'DO NOTHING' : `DO UPDATE SET ${updates}`;
   return [
     ...DEPARTMENTS.map((d) => ({
       sql: `INSERT INTO departments (code, name, line_prefix, is_c2b)
             VALUES (?, ?, ?, ?)
-            ON CONFLICT(code) DO UPDATE SET name=excluded.name, line_prefix=excluded.line_prefix, is_c2b=excluded.is_c2b`,
+            ON CONFLICT(code) ${onConflict('name=excluded.name, line_prefix=excluded.line_prefix, is_c2b=excluded.is_c2b')}`,
       args: [d.code, d.name, d.linePrefix, d.isC2b],
     })),
     ...SHIFTS.map((s) => ({
       sql: `INSERT INTO shifts (id, name, start_time, end_time, break_min)
             VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET name=excluded.name, start_time=excluded.start_time, end_time=excluded.end_time, break_min=excluded.break_min`,
+            ON CONFLICT(id) ${onConflict('name=excluded.name, start_time=excluded.start_time, end_time=excluded.end_time, break_min=excluded.break_min')}`,
       args: [s.id, s.name, s.start, s.end, s.breakMin],
     })),
     ...MODES.map(([code, cat, vi, en, ko, isPlanned]) => ({
       sql: `INSERT INTO modes (code, category, name_vi, name_en, name_ko, is_planned)
             VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(code) DO UPDATE SET category=excluded.category, name_vi=excluded.name_vi, name_en=excluded.name_en, name_ko=excluded.name_ko, is_planned=excluded.is_planned`,
+            ON CONFLICT(code) ${onConflict('category=excluded.category, name_vi=excluded.name_vi, name_en=excluded.name_en, name_ko=excluded.name_ko, is_planned=excluded.is_planned')}`,
       args: [code, cat, vi, en, ko, isPlanned],
     })),
   ];
