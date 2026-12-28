@@ -4,8 +4,7 @@ import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus, Trash2 } from 'lucide-react';
 import { computeBalancing } from '../../domain/balancing';
-import { calcDurationMinutes } from '../../domain/duration';
-import type { AppConfig, DowntimeRecord, LBModel, LBStation } from '../../domain/types';
+import type { AppConfig, MetricRow, LBModel, LBStation } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 import { Card, KpiTile, PageHeader } from '../../components/UiPrimitives';
 
@@ -18,10 +17,10 @@ export function BalancingPage({
   t,
   onSaveConfig,
 }: {
-  records: DowntimeRecord[];
+  records: MetricRow[];
   config: AppConfig;
   t: Translations;
-  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
+  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<boolean>;
 }) {
   const b = t.balancing;
   const models = config.lbModels ?? [];
@@ -36,22 +35,22 @@ export function BalancingPage({
     const map = new Map<string, number>();
     for (const r of records) {
       if (r.deletedAt || r.dp === 'Autocut' || !r.p?.trim()) continue;
-      map.set(r.p.trim(), (map.get(r.p.trim()) ?? 0) + calcDurationMinutes(r.s, r.e));
+      map.set(r.p.trim(), (map.get(r.p.trim()) ?? 0) + r.minutes);
     }
     return [...map.entries()].sort((a, c) => c[1] - a[1]).slice(0, 10).map(([process, minutes]) => ({ process, minutes }));
   }, [records]);
 
   const save = async (nextModels: LBModel[]) => {
     const next: AppConfig = { ...config, lbModels: nextModels };
-    await onSaveConfig(next, { 'cfg|g': next });
+    return onSaveConfig(next, { 'cfg|g': next });
   };
 
   const createModel = async () => {
     if (!newName.trim()) return;
     const m: LBModel = { id: `lb-${uid()}`, name: newName.trim(), demand: 1050, availMin: 480, stations: [] };
+    if (!await save([m, ...models])) return;
     setSelId(m.id);
     setNewName('');
-    await save([m, ...models]);
   };
 
   const patchModel = (patch: Partial<LBModel>) =>
@@ -159,7 +158,7 @@ export function BalancingPage({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
                     <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--color-axis)' }} interval={0} angle={-20} textAnchor="end" height={50} />
                     <YAxis tick={{ fontSize: 11, fill: 'var(--color-axis)' }} width={44} />
-                    <Tooltip contentStyle={{ borderRadius: 8, borderColor: 'var(--color-border)', backgroundColor: 'var(--color-card)', color: 'var(--color-ink)', fontSize: 12 }} formatter={(v: number, n: string) => [`${v}s`, n === 'loss' ? b.loss : n]} />
+                    <Tooltip contentStyle={{ borderRadius: 8, borderColor: 'var(--color-border)', backgroundColor: 'var(--color-card)', color: 'var(--color-ink)', fontSize: 12 }} formatter={(v, n) => [`${v}s`, n === 'loss' ? b.loss : n]} />
                     <Legend />
                     <Bar dataKey="VA" stackId="a" fill={KIND_COLOR.VA} radius={[0, 0, 0, 0]} />
                     <Bar dataKey="NVA" stackId="a" fill={KIND_COLOR.NVA} />

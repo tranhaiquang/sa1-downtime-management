@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { computeAutocutStats } from '../../domain/analytics';
 import acCtSeed from '../../domain/acCtSeed.json';
-import type { DowntimeRecord } from '../../domain/types';
+import type { MetricRow } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 import { Card, KpiTile, PageHeader } from '../../components/UiPrimitives';
 
@@ -11,7 +11,7 @@ export function AutocutPage({
   records,
   t,
 }: {
-  records: DowntimeRecord[];
+  records: MetricRow[];
   t: Translations;
 }) {
   const stats = useMemo(() => computeAutocutStats(records, 480, 6.0), [records]);

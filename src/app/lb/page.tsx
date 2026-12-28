@@ -1,5 +1,6 @@
 import { BalancingClient } from './client';
 
-export default function Page() {
-  return <BalancingClient />;
+import { getMetrics } from '@/lib/metrics';
+export default async function Page() {
+  return <BalancingClient records={await getMetrics('lb')} />;
 }

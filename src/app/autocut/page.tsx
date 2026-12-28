@@ -1,5 +1,6 @@
 import { AutocutClient } from './client';
 
-export default function Page() {
-  return <AutocutClient />;
+import { getMetrics } from '@/lib/metrics';
+export default async function Page() {
+  return <AutocutClient records={await getMetrics('autocut')} />;
 }

@@ -69,7 +69,6 @@ export function unflattenConfig(flat: Record<string, string>) {
 }
 
 export interface ServerDataSnapshot {
-  records: DowntimeRecord[];
   config: AppConfig;
   dbConfigured: boolean;
   dbConnected: boolean;
@@ -77,13 +76,16 @@ export interface ServerDataSnapshot {
   serverTime: string;
 }
 
-export const getRecordsFromDb = async (filters?: {
+export interface RecordFilters {
   dp?: string;
   from?: string;
   to?: string;
   since?: string;
-}): Promise<DowntimeRecord[]> => {
-  const db = getDb();
+  q?: string;
+  andon?: boolean;
+}
+
+function recordFilter(filters?: RecordFilters) {
   const clauses = ['deleted_at IS NULL'];
   const args: string[] = [];
 
@@ -104,12 +106,32 @@ export const getRecordsFromDb = async (filters?: {
     args.push(filters.since);
   }
 
-  const rs = await db.execute({
-    sql: `SELECT * FROM records_v WHERE ${clauses.join(' AND ')} ORDER BY d DESC, s DESC`,
+  if (filters?.andon) clauses.push("(andon_call <> '' OR n LIKE '%[Andon%')");
+  if (filters?.q?.trim()) {
+    clauses.push("instr(lower(d||' '||l||' '||m||' '||p||' '||md||' '||n), lower(?)) > 0");
+    args.push(filters.q.trim());
+  }
+  return { where: clauses.join(' AND '), args };
+}
+
+export const getRecordsFromDb = async (filters?: RecordFilters): Promise<DowntimeRecord[]> => {
+  const { where, args } = recordFilter(filters);
+  const rs = await getDb().execute({
+    sql: `SELECT * FROM records_v WHERE ${where} ORDER BY d DESC, s DESC, id DESC`,
     args,
   });
   return rs.rows.map((r) => mapRecordRow(r as unknown as Record<string, unknown>));
 };
+
+export async function getRecordPage(filters: RecordFilters, page: number, size = 50) {
+  const { where, args } = recordFilter(filters);
+  const [count, result] = await getDb().batch([
+    { sql: `SELECT count(*) AS n FROM records_v WHERE ${where}`, args },
+    { sql: `SELECT * FROM records_v WHERE ${where} ORDER BY d DESC, s DESC, id DESC LIMIT ? OFFSET ?`,
+      args: [...args, size, (page - 1) * size] },
+  ], 'read');
+  return { records: result.rows.map(mapRecordRow), total: Number(count.rows[0].n), page, size };
+}
 
 export const getConfigFromDb = async () => {
   const db = getDb();
@@ -124,7 +146,6 @@ export const getServerData = cache(async (): Promise<ServerDataSnapshot> => {
   const serverTime = new Date().toISOString();
   if (!isDbConfigured()) {
     return {
-      records: [],
       config: DEFAULT_CONFIG as AppConfig,
       dbConfigured: false,
       dbConnected: false,
@@ -134,10 +155,9 @@ export const getServerData = cache(async (): Promise<ServerDataSnapshot> => {
   }
 
   try {
-    const [records, cfgData] = await Promise.all([getRecordsFromDb(), getConfigFromDb()]);
+    const cfgData = await getConfigFromDb();
     const merged: AppConfig = { ...DEFAULT_CONFIG, ...(cfgData.cfg as Partial<AppConfig>) };
     return {
-      records,
       config: merged,
       dbConfigured: true,
       dbConnected: true,
@@ -146,7 +166,6 @@ export const getServerData = cache(async (): Promise<ServerDataSnapshot> => {
     };
   } catch (err) {
     return {
-      records: [],
       config: DEFAULT_CONFIG as AppConfig,
       dbConfigured: true,
       dbConnected: false,

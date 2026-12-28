@@ -42,6 +42,7 @@ export interface Translations {
     deletedToast: string;
     savedToast: string;
     conflictError: string;
+    refresh: string;
     minutes: string;
     events: string;
     pairs: string;
@@ -135,6 +136,11 @@ export interface Translations {
     error: string;
     warn: string;
     importExcel: string;
+    previous: string;
+    next: string;
+    loading: string;
+    imported: string;
+    unconfirmed: string;
   };
   andon: {
     title: string;
@@ -279,6 +285,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       undo: 'Hoàn tác',
       deletedToast: 'Đã xóa bản ghi',
       savedToast: 'Đã lưu dữ liệu',
+      refresh: 'Tải lại',
       conflictError: 'Xung đột: thiết bị khác vừa sửa bản ghi này. Tải lại rồi thử lại.',
       minutes: 'phút',
       events: 'lần',
@@ -395,6 +402,8 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       error: 'Lỗi',
       warn: 'Cảnh báo',
       importExcel: 'Nhập Excel',
+      previous: 'Trang trước', next: 'Trang sau', loading: 'Đang tải…',
+      imported: 'Đã nhập', unconfirmed: 'Chưa xác nhận lưu',
     },
     andon: {
       title: 'Bảng theo dõi Andon',
@@ -570,6 +579,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       undo: 'Undo',
       deletedToast: 'Record deleted',
       savedToast: 'Saved',
+      refresh: 'Reload',
       conflictError: 'Conflict: another device updated this record. Reload and retry.',
       minutes: 'min',
       events: 'events',
@@ -686,6 +696,8 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       error: 'Error',
       warn: 'Warning',
       importExcel: 'Import Excel',
+      previous: 'Previous', next: 'Next', loading: 'Loading…',
+      imported: 'Imported', unconfirmed: 'Save unconfirmed',
     },
     andon: {
       title: 'Andon Response Board',
@@ -861,6 +873,7 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       undo: '실행 취소',
       deletedToast: '기록이 삭제되었습니다',
       savedToast: '저장 완료',
+      refresh: '새로고침',
       conflictError: '충돌: 다른 기기에서 이미 수정되었습니다. 새로고침 후 다시 시도하세요.',
       minutes: '분',
       events: '건',
@@ -977,6 +990,8 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       error: '오류',
       warn: '경고',
       importExcel: 'Excel 가져오기',
+      previous: '이전 페이지', next: '다음 페이지', loading: '불러오는 중…',
+      imported: '가져온 행', unconfirmed: '저장 미확인',
     },
     andon: {
       title: '안돈 (Andon) 대응 현황',

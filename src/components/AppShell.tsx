@@ -17,7 +17,6 @@ interface AppShellContextValue {
   lang: Lang;
   setLang: (code: Lang) => void;
   t: Translations;
-  records: DowntimeRecord[];
   config: AppConfig;
   viewDept: ViewDept;
   setViewDept: (d: ViewDept) => void;
@@ -25,9 +24,9 @@ interface AppShellContextValue {
   dbConnected: boolean;
   dbError: string;
   loading: boolean;
-  onSaveRecord: (rec: DowntimeRecord) => Promise<void>;
+  onSaveRecord: (rec: DowntimeRecord) => Promise<boolean>;
   onDeleteRecord: (rec: DowntimeRecord) => Promise<void>;
-  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
+  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<boolean>;
 }
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
@@ -53,7 +52,6 @@ export function AppShell({
 
   const [lang, setLangState] = useState<Lang>('vi');
   const [viewDept, setViewDept] = useState<ViewDept>('C2B');
-  const [records, setRecords] = useState<DowntimeRecord[]>(initialData.records);
   const [config, setConfig] = useState<AppConfig>(initialData.config);
   const [toast, setToast] = useState<ToastItem | null>(null);
 
@@ -66,9 +64,8 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    setRecords(initialData.records);
     setConfig(initialData.config);
-  }, [initialData.records, initialData.config]);
+  }, [initialData.config]);
 
   const setLang = useCallback((code: Lang) => {
     setLangState(code);
@@ -102,80 +99,59 @@ export function AppShell({
     });
   }, [router]);
 
+  const toggle = useCallback(async (id: string, action: 'delete' | 'restore') => {
+    const res = await toggleRecordsDeletedAction([id], action).catch(() => null);
+    if (res?.ok && res.n) return true;
+    showToast({ message: t.records.error, tone: 'error' });
+    return false;
+  }, [showToast, t]);
+
   const handleSaveRecord = useCallback(
     async (rec: DowntimeRecord) => {
-      const prev = records;
-      const next = [rec, ...records.filter((r) => r.id !== rec.id)];
-      setRecords(next);
-      const res = await upsertRecordsAction([rec]);
-      if (!res.ok) {
-        setRecords(prev);
-        showToast({ message: res.error, tone: 'error' });
-        return;
-      }
-      if (res.conflicts.length) {
-        setRecords(prev);
-        showToast({ message: t.common.conflictError, tone: 'error' });
-        return;
-      }
-      const savedAt = res.at[rec.id];
-      if (savedAt) {
-        setRecords((cur) => cur.map((r) => (r.id === rec.id ? { ...r, updatedAt: savedAt } : r)));
+      const res = await upsertRecordsAction([rec]).catch(() => null);
+      if (!res?.ok || res.conflicts.length) {
+        showToast({ message: res?.ok ? t.common.conflictError : res?.error ?? t.records.error, tone: 'error' });
+        return false;
       }
       showToast({
         message: `${t.quick.savedConfirm} · ${rec.dp} ${rec.l} · ${rec.md}`,
         tone: 'success',
         undoLabel: t.common.undo,
-        onUndo: () => {
-          setRecords((cur) =>
-            cur.map((r) => (r.id === rec.id ? { ...r, deletedAt: new Date().toISOString() } : r))
-          );
-          void toggleRecordsDeletedAction([rec.id], 'delete');
-        },
+        onUndo: () => void toggle(rec.id, 'delete'),
       });
+      return true;
     },
-    [records, showToast, t.common.conflictError, t.common.undo, t.quick.savedConfirm]
+    [toggle, showToast, t]
   );
 
   const handleDeleteRecord = useCallback(
     async (rec: DowntimeRecord) => {
-      const prev = records;
-      const next = records.map((r) =>
-        r.id === rec.id ? { ...r, deletedAt: new Date().toISOString() } : r
-      );
-      setRecords(next);
-      const res = await toggleRecordsDeletedAction([rec.id], 'delete');
-      if (!res.ok) {
-        setRecords(prev);
-        showToast({ message: res.error, tone: 'error' });
-        return;
-      }
+      if (!await toggle(rec.id, 'delete')) return;
       showToast({
         message: `${t.common.deletedToast} (${rec.l} · ${rec.s})`,
         tone: 'info',
         undoLabel: t.common.undo,
-        onUndo: () => {
-          setRecords((cur) => cur.map((r) => (r.id === rec.id ? { ...r, deletedAt: null } : r)));
-          void toggleRecordsDeletedAction([rec.id], 'restore');
-        },
+        onUndo: () => void toggle(rec.id, 'restore'),
       });
     },
-    [records, showToast, t.common.deletedToast, t.common.undo]
+    [toggle, showToast, t]
   );
 
   const handleSaveConfig = useCallback(
     async (next: AppConfig, patch: Record<string, unknown>) => {
       const prev = config;
       setConfig(next);
-      const res = await saveConfigPatchAction(patch);
-      if (!res.ok) {
+      const res = await saveConfigPatchAction(patch, [], '', prev).catch(() => null);
+      if (!res?.ok) {
         setConfig(prev);
-        showToast({ message: res.error, tone: 'error' });
-        return;
+        showToast({ message: res?.error === 'CONFLICT' ? t.common.conflictError : res?.error ?? t.records.error, tone: 'error' });
+        handleRefresh();
+        return false;
       }
       showToast({ message: t.common.savedToast, tone: 'success' });
+      return true;
     },
-    [config, showToast, t.common.savedToast]
+    [config, showToast, t, handleRefresh]
   );
 
   const ctxValue: AppShellContextValue = {
@@ -183,7 +159,6 @@ export function AppShell({
     lang,
     setLang,
     t,
-    records,
     config,
     viewDept,
     setViewDept,

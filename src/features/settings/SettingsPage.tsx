@@ -12,7 +12,6 @@ const LIM_KEYS = ['C2B', 'CS', 'Stitching', 'Stockfitting', 'Assembly', 'Autocut
 export function SettingsPage({
   demo,
   config,
-  records,
   dbConfigured,
   dbConnected,
   dbError,
@@ -21,12 +20,11 @@ export function SettingsPage({
 }: {
   demo: boolean;
   config: AppConfig;
-  records: DowntimeRecord[];
   dbConfigured: boolean;
   dbConnected: boolean;
   dbError: string;
   t: Translations;
-  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
+  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<boolean>;
 }) {
   const [dtLim, setDtLim] = useState(config.dtLim);
   const [kwKeyword, setKwKeyword] = useState('');
@@ -34,7 +32,7 @@ export function SettingsPage({
   const kwRules = config.kwRules ?? [];
   const saveKw = async (nextRules: typeof kwRules) => {
     const next: AppConfig = { ...config, kwRules: nextRules };
-    await onSaveConfig(next, { 'cfg|g': next });
+    return onSaveConfig(next, { 'cfg|g': next });
   };
 
   const handleSaveLimits = async () => {
@@ -42,7 +40,10 @@ export function SettingsPage({
     await onSaveConfig(next, { 'cfg|g': next });
   };
 
-  const exportJson = () => {
+  const exportJson = async () => {
+    const data = await fetch('/api/records').then(r => r.json()).catch(() => null);
+    if (!data?.ok) return window.alert(t.records.error);
+    const records: DowntimeRecord[] = data.records;
     const blob = new Blob([JSON.stringify({ records, config }, null, 2)], {
       type: 'application/json',
     });
@@ -113,7 +114,12 @@ export function SettingsPage({
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t.settings.kwTitle}</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">{t.settings.kwHint}</p>
         <form
-          onSubmit={(e) => { e.preventDefault(); if (!kwKeyword.trim()) return; setKwKeyword(''); void saveKw([...kwRules, { keyword: kwKeyword.trim(), mode: kwMode }]); }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (kwKeyword.trim() && await saveKw([...kwRules, { keyword: kwKeyword.trim(), mode: kwMode }])) {
+              setKwKeyword(current => current === kwKeyword ? '' : current);
+            }
+          }}
           className="flex flex-wrap items-end gap-2"
         >
           <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 flex-1 min-w-40">

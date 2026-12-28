@@ -3,8 +3,8 @@
 import { useAppShell } from '@/components/AppShell';
 import { QuickEntryPage } from '@/features/quick-entry/QuickEntryPage';
 
-export function QuickEntryClient() {
-  const { records, config, t, lang, onSaveRecord } = useAppShell();
+export function QuickEntryClient({ records }: { records: import('@/domain/types').MetricRow[] }) {
+  const { config, t, lang, onSaveRecord } = useAppShell();
   return (
     <QuickEntryPage
       records={records}

@@ -3,8 +3,8 @@
 import { useAppShell } from '@/components/AppShell';
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
 
-export function AnalyticsClient() {
-  const { records, config, t, viewDept, setViewDept, onSaveConfig } = useAppShell();
+export function AnalyticsClient({ records }: { records: import('@/domain/types').MetricRow[] }) {
+  const { config, t, viewDept, setViewDept, onSaveConfig } = useAppShell();
   return (
     <AnalyticsPage
       records={records}

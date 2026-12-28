@@ -23,7 +23,7 @@ import {
 } from '../../domain/analytics';
 import { C2B_DEPTS } from '../../domain/constants';
 import { parseOutputRows } from '../../domain/output';
-import type { AppConfig, DailyOutputPoint, Dept, DowntimeRecord, ViewDept } from '../../domain/types';
+import type { AppConfig, DailyOutputPoint, Dept, MetricRow, ViewDept } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 import { Card, KpiTile, PageHeader } from '../../components/UiPrimitives';
 
@@ -59,12 +59,12 @@ export function AnalyticsPage({
   onChangeDept,
   onSaveConfig,
 }: {
-  records: DowntimeRecord[];
+  records: MetricRow[];
   config: AppConfig;
   t: Translations;
   viewDept: ViewDept;
   onChangeDept: (d: ViewDept) => void;
-  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
+  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<boolean>;
 }) {
   const a = t.analytics;
   const [pending, setPending] = useState<{ points: DailyOutputPoint[]; invalid: number } | null>(null);
@@ -90,7 +90,7 @@ export function AnalyticsPage({
   const saveOutput = async (nextOutput: DailyOutputPoint[]) => {
     const sorted = [...nextOutput].sort((x, y) => `${x.date}${x.dp}${x.line}`.localeCompare(`${y.date}${y.dp}${y.line}`));
     const next: AppConfig = { ...config, output: sorted };
-    await onSaveConfig(next, { 'cfg|g': next });
+    if (!await onSaveConfig(next, { 'cfg|g': next })) return;
     setPending(null);
     setFileName('');
   };
@@ -275,7 +275,7 @@ export function AnalyticsPage({
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--color-axis)' }} tickFormatter={(v) => String(v).slice(5)} />
                   <YAxis yAxisId="plan" tick={{ fontSize: 11, fill: 'var(--color-axis)' }} width={48} tickFormatter={(v: number) => `${v}%`} />
                   <YAxis yAxisId="dt" orientation="right" reversed tick={{ fontSize: 11, fill: 'var(--color-axis)' }} width={48} tickFormatter={(v: number) => `${v}%`} />
-                  <Tooltip contentStyle={CHART_TIP} formatter={(val: number, name: string) => [`${val}%`, name]} />
+                  <Tooltip contentStyle={CHART_TIP} formatter={(val, name) => [`${val}%`, name]} />
                   <Legend />
                   <Bar yAxisId="plan" dataKey="planPct" name={a.planPct} fill="var(--color-brand-bar)" radius={[3, 3, 0, 0]} />
                   <Line yAxisId="dt" type="monotone" dataKey="dtRatePct" name={a.dtRate} stroke="#e11d48" strokeWidth={2} dot />

@@ -5,8 +5,7 @@ import type * as THREE from 'three';
 import { Plus, RotateCw, Trash2 } from 'lucide-react';
 import { plannedMinutesPerDay } from '../../domain/analytics';
 import { isPlannedMode } from '../../domain/constants';
-import { calcDurationMinutes } from '../../domain/duration';
-import type { AppConfig, DowntimeRecord, LayoutItem } from '../../domain/types';
+import type { AppConfig, MetricRow, LayoutItem } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 import { Card, PageHeader } from '../../components/UiPrimitives';
 
@@ -18,10 +17,10 @@ export function LayoutPage({
   t,
   onSaveConfig,
 }: {
-  records: DowntimeRecord[];
+  records: MetricRow[];
   config: AppConfig;
   t: Translations;
-  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
+  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<boolean>;
 }) {
   const ly = t.layout;
   const items = config.layout ?? [];
@@ -47,7 +46,7 @@ export function LayoutPage({
       for (const code of [r.m, r.l]) {
         if (!code) continue;
         const cur = map.get(code) ?? { minutes: 0, days: new Set<string>() };
-        cur.minutes += calcDurationMinutes(r.s, r.e);
+        cur.minutes += r.minutes;
         if (r.d) cur.days.add(r.d);
         map.set(code, cur);
       }

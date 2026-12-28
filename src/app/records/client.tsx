@@ -3,11 +3,11 @@
 import { useAppShell } from '@/components/AppShell';
 import { RecordsPage } from '@/features/records/RecordsPage';
 
-export function RecordsClient() {
-  const { records, t, lang, onSaveRecord, onDeleteRecord } = useAppShell();
+export function RecordsClient({ result }: { result: Awaited<ReturnType<typeof import('@/lib/data').getRecordPage>> }) {
+  const { t, lang, onSaveRecord, onDeleteRecord } = useAppShell();
   return (
     <RecordsPage
-      records={records}
+      result={result}
       t={t}
       lang={lang}
       onAdd={onSaveRecord}

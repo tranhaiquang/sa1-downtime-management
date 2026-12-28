@@ -1,5 +1,6 @@
 import { LayoutClient } from './client';
 
-export default function Page() {
-  return <LayoutClient />;
+import { getMetrics } from '@/lib/metrics';
+export default async function Page() {
+  return <LayoutClient records={await getMetrics('layout')} />;
 }

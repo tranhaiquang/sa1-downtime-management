@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import { AppShell } from '@/components/AppShell';
 import { getServerData } from '@/lib/data';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="vi" className={beVietnamPro.variable}>
       <body className="text-[#18181b] antialiased">
         <AppShell initialData={initialData} demo={process.env.TURSO_DATABASE_URL?.endsWith('/sa1-demo.db') ?? false}>{children}</AppShell>
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   );

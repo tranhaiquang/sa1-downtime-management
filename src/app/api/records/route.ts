@@ -1,20 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRecordsFromDb } from '@/lib/data';
+import { getRecordPage, getRecordsFromDb } from '@/lib/data';
 import { requireWriteAccess } from '@/lib/db';
 import { toggleRecordsDeletedAction, upsertRecordsAction } from '@/lib/actions';
 
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
-    const records = await getRecordsFromDb({
+    const filters = {
       dp: sp.get('dp') ?? undefined,
       from: sp.get('from') ?? undefined,
       to: sp.get('to') ?? undefined,
       since: sp.get('since') ?? undefined,
-    });
+      q: sp.get('q') ?? undefined,
+    };
+    const page = Number(sp.get('page') ?? 1);
+    const size = Number(sp.get('size') ?? 50);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1e7 || !Number.isInteger(size) || size < 1 || size > 500) {
+      return NextResponse.json({ ok: false, error: 'Invalid page or size' }, { status: 400 });
+    }
+    const result = sp.has('page') ? await getRecordPage(filters, page, size) : { records: await getRecordsFromDb(filters) };
     return NextResponse.json({
       ok: true,
-      records,
+      ...result,
       serverTime: new Date().toISOString(),
     });
   } catch (err) {

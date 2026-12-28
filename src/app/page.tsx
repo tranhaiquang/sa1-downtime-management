@@ -1,5 +1,6 @@
 import { DashboardClient } from './client';
 
-export default function Page() {
-  return <DashboardClient />;
+import { dashboardMetrics } from '@/lib/metrics';
+export default async function Page() {
+  return <DashboardClient records={await dashboardMetrics()} />;
 }

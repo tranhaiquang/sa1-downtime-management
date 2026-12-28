@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Play, RotateCcw, Square } from 'lucide-react';
 import { C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEPTS, FIXED_MODES, MODE_CATEGORIES, MODE_MAP, qLineKey, SF_GROUPS, SF_LINES } from '../../domain/constants';
 import { suggestMode } from '../../domain/balancing';
-import { calcDurationMinutes, nowHHMM, todayISO } from '../../domain/duration';
+import { calcDurationMinutes, nowHHMM } from '../../domain/duration';
 import type { AppConfig, Dept, DowntimeRecord, Lang, ModeCategory } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 
@@ -19,11 +19,11 @@ export function QuickEntryPage({
   lang,
   onSave,
 }: {
-  records: DowntimeRecord[];
+  records: import('@/domain/types').MetricRow[];
   config: AppConfig;
   t: Translations;
   lang: Lang;
-  onSave: (rec: DowntimeRecord) => Promise<void>;
+  onSave: (rec: DowntimeRecord) => Promise<boolean>;
 }) {
   const params = useSearchParams();
   const savedLast = useMemo(() => {
@@ -89,11 +89,12 @@ export function QuickEntryPage({
 
   const modesInCat = useMemo(() => FIXED_MODES.filter((m) => m.cat === cat), [cat]);
 
-  const today = todayISO();
+  const [saving, setSaving] = useState(false);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
   const todayStats = useMemo(() => {
     const sub = records.filter((r) => !r.deletedAt && r.d === today && r.dp === dp && r.l === line);
-    const totalMin = sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0);
-    return { count: sub.length, totalMin };
+    const totalMin = sub.reduce((a, r) => a + r.minutes, 0);
+    return { count: sub.reduce((n, r) => n + r.events, 0), totalMin };
   }, [records, today, dp, line]);
 
   const fmtElapsed = (sec: number) => {
@@ -149,7 +150,13 @@ export function QuickEntryPage({
       updatedAt: new Date().toISOString(),
       deletedAt: null,
     };
-    await onSave(rec);
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (!await onSave(rec)) return;
+    } finally {
+      setSaving(false);
+    }
     setRunningSince(null);
     setElapsedSec(0);
     setStart(nowHHMM());
@@ -442,6 +449,7 @@ export function QuickEntryPage({
 
           <button
             type="submit"
+            disabled={saving}
             className="w-full min-h-14 bg-brand hover:bg-brand-hover text-white font-semibold text-base"
           >
             {t.quick.saveEntry}

@@ -1,10 +1,11 @@
 import { Suspense } from 'react';
 import { QuickEntryClient } from './client';
 
-export default function Page() {
+import { getMetrics } from '@/lib/metrics';
+export default async function Page() {
   return (
     <Suspense>
-      <QuickEntryClient />
+      <QuickEntryClient records={await getMetrics('input')} />
     </Suspense>
   );
 }

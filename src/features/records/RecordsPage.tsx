@@ -1,33 +1,66 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, useState, useTransition } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react';
 import { DEPTS, FIXED_MODES } from '../../domain/constants';
 import { parseRecordRows } from '../../domain/output';
 import { calcDurationMinutes, todayISO } from '../../domain/duration';
-import { auditRecords } from '../../domain/validation';
-import type { Dept, DowntimeRecord, Lang } from '../../domain/types';
+import type { AuditIssue, Dept, DowntimeRecord, Lang } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 import { Card, PageHeader } from '../../components/UiPrimitives';
 
 export function RecordsPage({
-  records,
+  result,
   t,
   lang,
   onAdd,
   onDelete,
 }: {
-  records: DowntimeRecord[];
+  result: Awaited<ReturnType<typeof import('@/lib/data').getRecordPage>>;
   t: Translations;
   lang: Lang;
-  onAdd: (rec: DowntimeRecord) => Promise<void>;
+  onAdd: (rec: DowntimeRecord) => Promise<boolean>;
   onDelete: (rec: DowntimeRecord) => Promise<void>;
 }) {
   const params = useSearchParams();
   const [tab, setTab] = useState<'all' | 'audit'>(params.get('tab') === 'audit' ? 'audit' : 'all');
-  const [deptFilter, setDeptFilter] = useState<string>('ALL');
-  const [query, setQuery] = useState<string>('');
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const { records: filtered, total, page, size } = result;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const deptFilter = params.get('dp') || 'ALL';
+  const [query, setQuery] = useState(params.get('q') ?? '');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [issues, setIssues] = useState<AuditIssue[] | null>(null);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditError, setAuditError] = useState(false);
+  function navigate(index: number, dp = deptFilter, q = query) {
+    const sp = new URLSearchParams({ page: String(index), q });
+    if (dp !== 'ALL') sp.set('dp', dp);
+    start(() => router.replace(`/records?${sp}`, { scroll: false }));
+  }
+  useEffect(() => {
+    if (query === (params.get('q') ?? '')) return;
+    const timer = setTimeout(() => navigate(1), 300);
+    return () => clearTimeout(timer);
+  }, [query, params]);
+  useEffect(() => {
+    if (page > pages) navigate(pages);
+  }, [page, pages]);
+  useEffect(() => {
+    if (tab !== 'audit') return;
+    const controller = new AbortController();
+    setIssues(null);
+    setAuditError(false);
+    setAuditPage(1);
+    fetch('/api/records/audit', { signal: controller.signal }).then(r => r.json()).then(data => {
+      if (!Array.isArray(data.issues)) throw Error();
+      if (!controller.signal.aborted) setIssues(data.issues);
+    }).catch(() => { if (!controller.signal.aborted) setAuditError(true); });
+    return () => controller.abort();
+  }, [tab, result]);
   const [showAdd, setShowAdd] = useState(false);
 
   const [newRec, setNewRec] = useState({
@@ -42,24 +75,16 @@ export function RecordsPage({
     n: '',
   });
 
-  const active = useMemo(() => records.filter((r) => !r.deletedAt), [records]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return active.filter((r) => {
-      if (deptFilter !== 'ALL' && r.dp !== deptFilter) return false;
-      if (!q) return true;
-      return `${r.d} ${r.l} ${r.m} ${r.p} ${r.md} ${r.n}`.toLowerCase().includes(q);
-    });
-  }, [active, deptFilter, query]);
-
-  const issues = useMemo(() => auditRecords(active), [active]);
-
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    const sp = new URLSearchParams({ q: query });
+    if (deptFilter !== 'ALL') sp.set('dp', deptFilter);
+    const data = await fetch(`/api/records?${sp}`).then(r => r.json()).catch(() => null);
+    if (!data?.ok) return setStatus(t.records.error);
+    const rows: DowntimeRecord[] = data.records;
     const head = ['id', 'dp', 'd', 'l', 'm', 'p', 's', 'e', 'duration_min', 'md', 'n'];
     const lines = [
       head.join(','),
-      ...filtered.map((r) =>
+      ...rows.map((r) =>
         [
           r.id,
           r.dp,
@@ -86,7 +111,9 @@ export function RecordsPage({
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onAdd({
+    if (busy) return;
+    setBusy(true);
+    const ok = await onAdd({
       id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       ...newRec,
       o: '',
@@ -94,7 +121,8 @@ export function RecordsPage({
       updatedAt: new Date().toISOString(),
       deletedAt: null,
     });
-    setShowAdd(false);
+    setBusy(false);
+    if (ok) setShowAdd(false);
   };
 
   return (
@@ -117,6 +145,7 @@ export function RecordsPage({
               {t.records.importExcel}
               <input
                 type="file"
+                disabled={busy}
                 accept=".xlsx,.xls,.csv"
                 className="sr-only"
                 aria-label={t.records.importExcel}
@@ -124,17 +153,32 @@ export function RecordsPage({
                   const file = e.target.files?.[0];
                   e.target.value = '';
                   if (!file) return;
+                  setBusy(true);
+                  setStatus(t.records.loading);
+                  let saved = 0;
+                  let count = 0;
                   try {
                     const XLSX = await import('xlsx');
                     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
                     const ws = wb.Sheets[wb.SheetNames[0]];
                     const rows = (ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : []) as unknown[][];
-                    const { records: parsed } = parseRecordRows(rows);
-                    for (const r of parsed) {
-                      await onAdd({ ...r, id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` });
+                    const { records: parsed, invalid } = parseRecordRows(rows);
+                    count = parsed.length + invalid;
+                    if (!parsed.length) throw Error();
+                    for (let i = 0; i < parsed.length; i += 50) {
+                      const records = parsed.slice(i, i + 50).map(r => ({ ...r, id: `imp-${crypto.randomUUID()}` }));
+                      const res = await fetch('/api/records', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ records }),
+                      }).then(r => r.json());
+                      if (!res.ok) throw Error();
+                      saved += res.n;
+                      setStatus(`${t.records.imported}: ${saved}/${count} · ${t.records.error}: ${invalid + i + records.length - saved}`);
                     }
                   } catch {
-                    // invalid file: nothing imported
+                    setStatus(`${t.records.error}. ${t.records.imported}: ${saved}. ${t.records.unconfirmed}: ${count - saved}`);
+                  } finally {
+                    setBusy(false);
+                    router.refresh();
                   }
                 }}
               />
@@ -256,6 +300,7 @@ export function RecordsPage({
 
       {/* Tabs + filters */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <p role="status" className="text-sm tabular-nums">{pending ? t.records.loading : status}</p>
         <div className="flex gap-1.5" role="tablist">
           <button
             type="button"
@@ -266,7 +311,7 @@ export function RecordsPage({
               tab === 'all' ? 'bg-brand text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
             }`}
           >
-            {t.records.tabAll} ({filtered.length})
+            {t.records.tabAll} ({total})
           </button>
           <button
             type="button"
@@ -278,7 +323,7 @@ export function RecordsPage({
             }`}
           >
             <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-            {t.records.tabAudit} ({issues.length})
+            {t.records.tabAudit} {issues && `(${issues.length})`}
           </button>
         </div>
 
@@ -287,7 +332,7 @@ export function RecordsPage({
             <select
               aria-label={t.quick.chooseDept}
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
+              onChange={(e) => navigate(1, e.target.value)}
               className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-sm"
             >
               <option value="ALL">{t.depts.All}</option>
@@ -341,7 +386,7 @@ export function RecordsPage({
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(0, 200).map((r) => (
+                {filtered.map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/60">
                     <td className="py-2 px-3 tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">{r.d}</td>
                     <td className="py-2 px-3 text-slate-600 truncate" title={t.depts[r.dp]}>{t.depts[r.dp]}</td>
@@ -373,20 +418,21 @@ export function RecordsPage({
               </tbody>
             </table>
           </div>
+          <Pagination page={page} pages={pages} pending={pending} change={navigate} labels={t.records} />
           {filtered.length === 0 && (
             <p className="py-10 text-center text-sm text-slate-500">{t.common.noData}</p>
           )}
         </Card>
       ) : (
         <Card className="p-4">
-          {issues.length === 0 ? (
+          {auditError ? <p role="alert">{t.records.error}</p> : !issues ? <p role="status">{t.records.loading}</p> : issues.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-10 text-emerald-700 text-sm font-medium">
               <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               {t.records.noIssues}
             </div>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto">
-              {issues.slice(0, 200).map((issue, i) => (
+              {issues.slice((auditPage - 1) * size, auditPage * size).map((issue, i) => (
                 <li key={`${issue.recordId}-${issue.code}-${i}`} className="py-2.5 flex items-start justify-between gap-3 text-sm">
                   <div className="flex items-start gap-2">
                     <span
@@ -407,8 +453,26 @@ export function RecordsPage({
               ))}
             </ul>
           )}
+          {issues && <Pagination page={auditPage} pages={Math.ceil(issues.length / size)} change={setAuditPage} labels={t.records} />}
         </Card>
       )}
+    </div>
+  );
+}
+
+function Pagination({ page, pages, pending, change, labels }: {
+  page: number;
+  pages: number;
+  pending?: boolean;
+  change: (page: number) => void;
+  labels: Translations['records'];
+}) {
+  if (pages <= 1) return null;
+  return (
+    <div className="flex items-center justify-center gap-3 p-2 text-sm tabular-nums">
+      <button type="button" className="min-h-11 px-2 disabled:opacity-50 hover:underline" disabled={pending || page <= 1} onClick={() => change(page - 1)}>{labels.previous}</button>
+      <span>{page} / {pages}</span>
+      <button type="button" className="min-h-11 px-2 disabled:opacity-50 hover:underline" disabled={pending || page >= pages} onClick={() => change(page + 1)}>{labels.next}</button>
     </div>
   );
 }

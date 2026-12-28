@@ -3,8 +3,8 @@
 import { useAppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 
-export function DashboardClient() {
-  const { records, config, loading, t, lang, viewDept, setViewDept } = useAppShell();
+export function DashboardClient({ records }: { records: import('@/domain/types').MetricRow[] }) {
+  const { config, loading, t, lang, viewDept, setViewDept } = useAppShell();
   return (
     <DashboardPage
       records={records}

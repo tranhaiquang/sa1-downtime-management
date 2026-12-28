@@ -1,8 +1,12 @@
 import { C2B_DEPTS, OEE_THRESHOLDS, isPlannedMode } from './constants';
 import { calcDurationMinutes } from './duration';
-import type { DailyOutputPoint, Dept, DowntimeRecord, ViewDept } from './types';
+import type { DailyOutputPoint, Dept, DowntimeRecord, MetricRow, ViewDept } from './types';
 
-export function filterByViewDept(records: DowntimeRecord[], viewDept: ViewDept): DowntimeRecord[] {
+type Row = DowntimeRecord | MetricRow;
+const minutesOf = (r: Row) => 'minutes' in r ? r.minutes : calcDurationMinutes(r.s, r.e);
+const eventsOf = (r: Row) => 'events' in r ? r.events : 1;
+
+export function filterByViewDept<T extends Row>(records: T[], viewDept: ViewDept): T[] {
   const active = records.filter((r) => !r.deletedAt);
   if (viewDept === 'All') return active.filter((r) => r.dp !== 'Autocut');
   if (viewDept === 'C2B') return active.filter((r) => C2B_DEPTS.includes(r.dp));
@@ -19,12 +23,14 @@ export interface KpiSummary {
   plannedSharePct: number;
 }
 
-export function computeKpis(records: DowntimeRecord[]): KpiSummary {
+export function computeKpis(records: Row[]): KpiSummary {
+  let eventCount = 0;
   let plannedMin = 0;
   let unplannedMin = 0;
   const lines = new Set<string>();
   for (const r of records) {
-    const mins = calcDurationMinutes(r.s, r.e);
+    const mins = minutesOf(r);
+    eventCount += eventsOf(r);
     if (isPlannedMode(r.md)) plannedMin += mins;
     else unplannedMin += mins;
     if (r.l) lines.add(`${r.dp}:${r.l}`);
@@ -34,8 +40,8 @@ export function computeKpis(records: DowntimeRecord[]): KpiSummary {
     totalMin,
     plannedMin,
     unplannedMin,
-    eventCount: records.length,
-    avgMin: records.length ? totalMin / records.length : 0,
+    eventCount,
+    avgMin: eventCount ? totalMin / eventCount : 0,
     affectedLines: lines.size,
     plannedSharePct: totalMin ? (plannedMin / totalMin) * 100 : 0,
   };
@@ -51,14 +57,14 @@ export interface TrendPoint {
   target: number;
 }
 
-export function computeTrendWithUcl(records: DowntimeRecord[], target = 60, customUcl?: number): TrendPoint[] {
+export function computeTrendWithUcl(records: Row[], target = 60, customUcl?: number): TrendPoint[] {
   const byDate = new Map<string, { total: number; unplanned: number; planned: number; events: number }>();
   for (const r of records) {
     if (!r.d) continue;
-    const mins = calcDurationMinutes(r.s, r.e);
+    const mins = minutesOf(r);
     const cur = byDate.get(r.d) ?? { total: 0, unplanned: 0, planned: 0, events: 0 };
     cur.total += mins;
-    cur.events += 1;
+    cur.events += eventsOf(r);
     if (isPlannedMode(r.md)) cur.planned += mins;
     else cur.unplanned += mins;
     byDate.set(r.d, cur);
@@ -90,12 +96,12 @@ export interface ParetoItem {
   topProcesses: Array<{ process: string; minutes: number; events: number }>;
 }
 
-export function computeModePareto(records: DowntimeRecord[]): ParetoItem[] {
+export function computeModePareto(records: Row[]): ParetoItem[] {
   const map = new Map<string, { minutes: number; events: number; procs: Map<string, { minutes: number; events: number }> }>();
   let total = 0;
   for (const r of records) {
     const code = (r.md || 'O5').trim().toUpperCase();
-    const mins = calcDurationMinutes(r.s, r.e);
+    const mins = minutesOf(r);
     total += mins;
     let bucket = map.get(code);
     if (!bucket) {
@@ -103,11 +109,11 @@ export function computeModePareto(records: DowntimeRecord[]): ParetoItem[] {
       map.set(code, bucket);
     }
     bucket.minutes += mins;
-    bucket.events += 1;
+    bucket.events += eventsOf(r);
     const pName = r.p?.trim() || 'Unspecified';
     const pCur = bucket.procs.get(pName) ?? { minutes: 0, events: 0 };
     pCur.minutes += mins;
-    pCur.events += 1;
+    pCur.events += eventsOf(r);
     bucket.procs.set(pName, pCur);
   }
 
@@ -139,18 +145,18 @@ export interface TopMachineItem {
   modes: Array<{ code: string; minutes: number }>;
 }
 
-export function computeTopMachines(records: DowntimeRecord[], limit = 10): TopMachineItem[] {
+export function computeTopMachines(records: Row[], limit = 10): TopMachineItem[] {
   const map = new Map<string, { minutes: number; events: number; modes: Map<string, number> }>();
   for (const r of records) {
     const key = r.m?.trim() || r.l?.trim() || 'Unknown';
-    const mins = calcDurationMinutes(r.s, r.e);
+    const mins = minutesOf(r);
     let b = map.get(key);
     if (!b) {
       b = { minutes: 0, events: 0, modes: new Map() };
       map.set(key, b);
     }
     b.minutes += mins;
-    b.events += 1;
+    b.events += eventsOf(r);
     const mc = (r.md || 'O5').trim().toUpperCase();
     b.modes.set(mc, (b.modes.get(mc) ?? 0) + mins);
   }
@@ -227,7 +233,7 @@ export function lostAcPairs(dtMinutes: number, cycleTimeSec: number): number {
 
 /** OEE = A * P * Q for Autocut machines (default 480 min planned shift time, 10s cycle fallback). */
 export function computeAutocutStats(
-  records: DowntimeRecord[],
+  records: Row[],
   plannedShiftMin = 480,
   defaultCycleSec = 6.0
 ): AutocutMachineStat[] {
@@ -235,11 +241,11 @@ export function computeAutocutStats(
   for (const r of records) {
     if (r.dp !== 'Autocut' || r.deletedAt) continue;
     const key = r.l || r.m || 'UNKNOWN';
-    const mins = calcDurationMinutes(r.s, r.e);
+    const mins = minutesOf(r);
     const cur = byMachine.get(key) ?? { planned: 0, unplanned: 0, events: 0, days: new Set() };
     if (isPlannedMode(r.md)) cur.planned += mins;
     else cur.unplanned += mins;
-    cur.events += 1;
+    cur.events += eventsOf(r);
     if (r.d) cur.days.add(r.d);
     byMachine.set(key, cur);
   }
@@ -293,7 +299,7 @@ export interface DailyCorrPoint {
 
 /** One point per date: output (actual/target) joined with unplanned DT from records for the view scope. */
 export function buildDailyPoints(
-  records: DowntimeRecord[],
+  records: Row[],
   output: DailyOutputPoint[],
   viewDept: ViewDept,
   plannedMinPerDay: number
@@ -310,7 +316,7 @@ export function buildDailyPoints(
   const dtByDate = new Map<string, number>();
   for (const r of filterByViewDept(records, viewDept)) {
     if (isPlannedMode(r.md)) continue;
-    dtByDate.set(r.d, (dtByDate.get(r.d) ?? 0) + calcDurationMinutes(r.s, r.e));
+    dtByDate.set(r.d, (dtByDate.get(r.d) ?? 0) + minutesOf(r));
   }
   const denom = Math.max(1, plannedMinPerDay);
   const raw: DailyCorrPoint[] = [...byDate.entries()]
@@ -341,7 +347,7 @@ export interface DtHeatmap {
 }
 
 /** Unplanned DT% by line × date (records already filtered to the view scope). */
-export function computeDtHeatmap(records: DowntimeRecord[], plannedMinPerDay: number, maxDates = 14): DtHeatmap {
+export function computeDtHeatmap(records: Row[], plannedMinPerDay: number, maxDates = 14): DtHeatmap {
   const denom = Math.max(1, plannedMinPerDay);
   const dates = [...new Set(records.map((r) => r.d).filter(Boolean))].sort().slice(-maxDates);
   const inRange = new Set(dates);
@@ -351,7 +357,7 @@ export function computeDtHeatmap(records: DowntimeRecord[], plannedMinPerDay: nu
   for (const r of records) {
     if (!r.l || !inRange.has(r.d)) continue;
     worked.add(`${r.l}|${r.d}`);
-    if (!isPlannedMode(r.md)) minutes.set(`${r.l}|${r.d}`, (minutes.get(`${r.l}|${r.d}`) ?? 0) + calcDurationMinutes(r.s, r.e));
+    if (!isPlannedMode(r.md)) minutes.set(`${r.l}|${r.d}`, (minutes.get(`${r.l}|${r.d}`) ?? 0) + minutesOf(r));
   }
   const cells = new Map<string, number | null>();
   for (const line of lines) for (const d of dates) {
@@ -366,13 +372,13 @@ export function computeDtHeatmap(records: DowntimeRecord[], plannedMinPerDay: nu
   return { dates, lines, cells, minutes, lineTotals };
 }
 
-export function computeC2bDays(records: DowntimeRecord[]): Array<{ dept: Dept; minutes: number; events: number }> {
+export function computeC2bDays(records: Row[]): Array<{ dept: Dept; minutes: number; events: number }> {
   return C2B_DEPTS.map((dept) => {
     const sub = records.filter((r) => r.dp === dept && !r.deletedAt);
     return {
       dept,
-      minutes: sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
-      events: sub.length,
+      minutes: sub.reduce((a, r) => a + minutesOf(r), 0),
+      events: sub.reduce((a, r) => a + eventsOf(r), 0),
     };
   });
 }

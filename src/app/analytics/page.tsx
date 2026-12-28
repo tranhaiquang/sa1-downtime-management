@@ -1,5 +1,6 @@
 import { AnalyticsClient } from './client';
 
-export default function Page() {
-  return <AnalyticsClient />;
+import { getMetrics } from '@/lib/metrics';
+export default async function Page() {
+  return <AnalyticsClient records={await getMetrics('analytics')} />;
 }

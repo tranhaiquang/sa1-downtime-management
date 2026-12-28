@@ -23,8 +23,9 @@ export function calcDurationMinutes(start: string, end: string): number {
   return 1440 - s + e;
 }
 
+const factoryTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
 export function nowHHMM(date = new Date()): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return factoryTime.format(date);
 }
 
 export function todayISO(date = new Date()): string {

@@ -14,7 +14,7 @@ export function ProjectsPage({
 }: {
   config: AppConfig;
   t: Translations;
-  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<void>;
+  onSaveConfig: (next: AppConfig, patch: Record<string, unknown>) => Promise<boolean>;
 }) {
   const projects = config.proj ?? [];
   const [title, setTitle] = useState('');
@@ -40,7 +40,7 @@ export function ProjectsPage({
       note: '',
     };
     const nextProj = [item, ...projects];
-    await onSaveConfig({ ...config, proj: nextProj }, { 'cfg|g': { ...config, proj: nextProj } });
+    if (!await onSaveConfig({ ...config, proj: nextProj }, { 'cfg|g': { ...config, proj: nextProj } })) return;
     setTitle('');
     setOwner('');
   };

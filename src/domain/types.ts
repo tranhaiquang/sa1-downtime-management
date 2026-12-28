@@ -26,6 +26,13 @@ export interface DowntimeRecord {
   deletedAt?: string | null;
 }
 
+export type MetricRow = Pick<DowntimeRecord, 'dp' | 'd' | 'l' | 'md' | 'm' | 'p' | 'model'> & {
+  minutes: number;
+  events: number;
+  issues: number;
+  deletedAt?: never;
+};
+
 export interface ModeDef {
   code: string;
   cat: ModeCategory;

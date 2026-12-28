@@ -27,9 +27,10 @@ import {
   plannedMinutesPerDay,
 } from '../../domain/analytics';
 import { AC_MACHINES, AC_TYPES, C2B_DEPTS, C2B_LINES, C2B_WORKSHOPS, CS_LINES, DEFAULT_CONFIG, getModeCategory, isPlannedMode, MODE_MAP, SF_GROUPS, SF_LINES } from '../../domain/constants';
-import { calcDurationMinutes, todayISO } from '../../domain/duration';
-import { auditRecords } from '../../domain/validation';
-import type { AppConfig, Dept, DowntimeRecord, Lang, ViewDept } from '../../domain/types';
+import { todayISO } from '../../domain/duration';
+import type { AppConfig, Dept, MetricRow, Lang, ViewDept } from '../../domain/types';
+
+const countEvents = (rows: MetricRow[]) => rows.reduce((n, r) => n + r.events, 0);
 import type { Translations } from '../../i18n/translations';
 import { Card, SkeletonBlock } from '../../components/UiPrimitives';
 
@@ -74,7 +75,7 @@ export function DashboardPage({
   viewDept,
   onChangeDept,
 }: {
-  records: DowntimeRecord[];
+  records: MetricRow[];
   config: AppConfig;
   loading: boolean;
   t: Translations;
@@ -141,8 +142,8 @@ export function DashboardPage({
       const sub = base.filter((r) => set.has(r.l));
       return {
         ...g,
-        events: sub.length,
-        minutes: sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
+        events: countEvents(sub),
+        minutes: sub.reduce((a, r) => a + r.minutes, 0),
         active: selectedSfGroup === g.key,
       };
     });
@@ -159,8 +160,8 @@ export function DashboardPage({
         key: ws,
         label: `${t.dashboard.workshop} ${ws}`,
         lines: wsLines,
-        events: sub.length,
-        minutes: sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
+        events: countEvents(sub),
+        minutes: sub.reduce((a, r) => a + r.minutes, 0),
         active: selectedWorkshop === ws,
       };
     });
@@ -210,16 +211,16 @@ export function DashboardPage({
         key: 'CS' as const,
         label: t.depts.CS,
         sub: `F01–F30`,
-        events: csRecs.length,
-        minutes: csRecs.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
+        events: countEvents(csRecs),
+        minutes: csRecs.reduce((a, r) => a + r.minutes, 0),
         dept: 'CS' as ViewDept,
       },
       {
         key: 'C2B' as const,
         label: 'C2B',
         sub: `STT · ASS`,
-        events: c2bRecs.length,
-        minutes: c2bRecs.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0),
+        events: countEvents(c2bRecs),
+        minutes: c2bRecs.reduce((a, r) => a + r.minutes, 0),
         dept: 'C2B' as ViewDept,
       },
     ];
@@ -235,7 +236,7 @@ export function DashboardPage({
     const raw = computeC2bDays(filtered);
     return order.map((d) => raw.find((x) => x.dept === d) ?? { dept: d, minutes: 0, events: 0 });
   }, [filtered]);
-  const auditIssues = useMemo(() => auditRecords(filtered), [filtered]);
+  const issueCount = useMemo(() => filtered.reduce((n, r) => n + r.issues, 0), [filtered]);
 
   const today = todayISO();
   const overdueCount = useMemo(
@@ -268,8 +269,8 @@ export function DashboardPage({
       if (isPlannedMode(r.md)) continue;
       const cat = getModeCategory(r.md);
       if (!totals[cat]) continue;
-      totals[cat].min += calcDurationMinutes(r.s, r.e);
-      totals[cat].stops += 1;
+      totals[cat].min += r.minutes;
+      totals[cat].stops += r.events;
     }
     const keys = viewDept === 'Autocut' ? ['T', 'C', 'O'] : ['T', 'Q', 'M', 'C', 'O'];
     const sum = keys.reduce((a, k) => a + totals[k].min, 0) || 1;
@@ -291,8 +292,8 @@ export function DashboardPage({
     const depts: Dept[] = ['CS', 'Stitching', 'Assembly', 'Stockfitting', 'Autocut'];
     const stats = depts.map((d) => {
       const sub = dateFiltered.filter((r) => r.dp === d && !isPlannedMode(r.md));
-      const min = sub.reduce((a, r) => a + calcDurationMinutes(r.s, r.e), 0);
-      return { dp: d, min, stops: sub.length };
+      const min = sub.reduce((a, r) => a + r.minutes, 0);
+      return { dp: d, min, stops: countEvents(sub) };
     });
     const max = Math.max(1, ...stats.map((x) => x.min));
     return stats.map((x) => ({
@@ -311,7 +312,7 @@ export function DashboardPage({
       if (r.d && r.d < mn) mn = r.d;
       if (r.d && r.d > mx) mx = r.d;
     }
-    return `${mn} — ${mx} · ${filtered.length.toLocaleString()} ${t.common.events}`;
+    return `${mn} – ${mx} · ${countEvents(filtered).toLocaleString()} ${t.common.events}`;
   }, [filtered, t.common.events, t.common.noData]);
 
   const modeLabel = (code: string) => {
@@ -370,7 +371,7 @@ export function DashboardPage({
     (viewDept === 'Autocut' && selectedAcType !== 'ATOM') ||
     (viewDept === 'All' && selectedAllZone !== null) ||
     selectedLines.length > 0;
-  const totalAlerts = (overdueCount > 0 ? 1 : 0) + (auditIssues.length > 0 ? 1 : 0) + (highDtDays > 0 ? 1 : 0);
+  const totalAlerts = (overdueCount > 0 ? 1 : 0) + (issueCount > 0 ? 1 : 0) + (highDtDays > 0 ? 1 : 0);
 
   if (loading) {
     return (
@@ -1057,7 +1058,7 @@ export function DashboardPage({
                     <XAxis dataKey="code" tick={{ fontSize: 11, fill: '#71717a' }} />
                     <YAxis tick={{ fontSize: 11, fill: '#71717a' }} width={42} />
                     <Tooltip
-                      formatter={(val: number) => [`${val} ${t.common.minutes}`, t.common.duration]}
+                      formatter={(val) => [`${val} ${t.common.minutes}`, t.common.duration]}
                       labelFormatter={(code) => modeLabel(String(code))}
                       contentStyle={{ borderRadius: 12, borderColor: '#e4e4e7', fontSize: 12 }}
                     />
@@ -1065,7 +1066,7 @@ export function DashboardPage({
                       dataKey="minutes"
                       radius={[5, 5, 0, 0]}
                       onClick={(entry) => {
-                        if (entry?.code) setSelectedMode(String(entry.code));
+                        if (entry.payload?.code) setSelectedMode(String(entry.payload.code));
                       }}
                       className="cursor-pointer"
                     >
@@ -1223,7 +1224,7 @@ export function DashboardPage({
                   <ClipboardList className="w-3.5 h-3.5 text-amber-600" />
                   {t.dashboard.auditIssues}
                 </span>
-                <b className="tabular-nums shrink-0 min-w-[32px] text-right">{auditIssues.length}</b>
+                <b className="tabular-nums shrink-0 min-w-[32px] text-right">{issueCount}</b>
               </Link>
               <div className="flex items-center justify-between p-2 rounded-xl bg-white/80 text-[#18181b]">
                 <span className="inline-flex items-center gap-1.5">

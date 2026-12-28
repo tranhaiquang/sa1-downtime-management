@@ -1,5 +1,6 @@
 import { AndonClient } from './client';
 
-export default function Page() {
-  return <AndonClient />;
+import { getRecordsFromDb, getServerData } from '@/lib/data';
+export default async function Page() {
+  return <AndonClient records={(await getServerData()).dbConnected ? await getRecordsFromDb({ andon: true }) : []} />;
 }
