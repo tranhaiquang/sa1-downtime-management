@@ -2,16 +2,17 @@
 
 import { useMemo } from 'react';
 import { computeAutocutStats } from '../../domain/analytics';
-import acCtSeed from '../../domain/acCtSeed.json';
 import type { MetricRow } from '../../domain/types';
 import type { Translations } from '../../i18n/translations';
 import { Card, KpiTile, PageHeader } from '../../components/UiPrimitives';
 
 export function AutocutPage({
   records,
+  cycleCount,
   t,
 }: {
   records: MetricRow[];
+  cycleCount: number;
   t: Translations;
 }) {
   const stats = useMemo(() => computeAutocutStats(records, 480, 6.0), [records]);
@@ -35,7 +36,7 @@ export function AutocutPage({
         <KpiTile label="Avg OEE" value={`${avgOee.toFixed(1)}%`} sub={t.autocut.oeeFormula} tone={avgOee >= 78 ? 'blue' : avgOee >= 70 ? 'amber' : 'rose'} />
         <KpiTile label={t.common.machine} value={stats.length} tone="neutral" />
         <KpiTile label={t.autocut.pairsLost} value={totalLost.toLocaleString()} unit={t.common.pairs} tone="rose" />
-        <KpiTile label={t.autocut.cycleRefTitle} value={(acCtSeed as unknown[]).length} sub="ATOM · EMMA · EM" tone="neutral" />
+        <KpiTile label={t.autocut.cycleRefTitle} value={cycleCount} sub="ATOM · EMMA · EM" tone="neutral" />
       </div>
 
       <Card className="p-4">
